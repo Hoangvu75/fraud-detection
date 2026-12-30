@@ -28,7 +28,7 @@ jobs:
       - working-directory: features
         run: uv sync --frozen
       - working-directory: features
-        run: uv run --frozen --with mypy==2.5.0 mypy --ignore-missing-imports push.py lookup.py definitions.py
+        run: uv run --frozen --with mypy==2.5.0 mypy --ignore-missing-imports push.py lookup.py ask.py definitions.py
       - working-directory: simulator
         run: |
           uv sync --frozen

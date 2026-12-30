@@ -42,3 +42,12 @@ order by paid_at
 ```
 
 Các kết nối chỉ cho đọc, để không lỡ tay sửa dữ liệu của MLflow hay Feast.
+
+## Hỏi Feast
+
+Trang của Feast chỉ là danh mục, không hỏi dữ liệu được. Trong WSL, ở thư mục `~/work/fraud-detection`:
+
+```sh
+./features/ask.sh c01901                                          # số mới nhất, từ DynamoDB
+./features/ask.sh c01901 '2026-12-30 12:20' '2026-12-30 15:00'    # số biết được lúc đó, từ S3
+```

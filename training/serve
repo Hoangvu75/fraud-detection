@@ -1,0 +1,39 @@
+#!/usr/bin/env python3
+from typing import Any
+
+import lightgbm as lgb
+import uvicorn
+from fastapi import FastAPI, Request
+from fastapi.responses import PlainTextResponse, Response
+
+model = lgb.Booster(model_file="/opt/ml/model/model.txt")
+columns = model.feature_name()
+app = FastAPI()
+
+
+@app.get("/ping")
+def ping() -> Response:
+    return Response(status_code=200)
+
+
+@app.post("/invocations")
+async def invocations(request: Request) -> Any:
+    body = await request.json()
+    rows = body["rows"]
+    width = len(columns)
+    for row in rows:
+        if len(row) != width:
+            return PlainTextResponse(
+                f"expected {width} columns, got {len(row)}",
+                status_code=400,
+            )
+    scores = [float(score) for score in model.predict(rows)]
+    return {"scores": scores}
+
+
+def main() -> None:
+    uvicorn.run(app, host="0.0.0.0", port=8080)
+
+
+if __name__ == "__main__":
+    main()

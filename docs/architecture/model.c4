@@ -70,7 +70,7 @@ model {
 
     push = service 'push.py' {
       #manual
-      description 'Python. Đọc kết quả Flink từ Kafka rồi đưa cho Feast. Feast ghi vào DynamoDB. Dùng Feast như một thư viện. Chạy tay đến Phase 3.'
+      description 'Python. Đọc kết quả Flink từ Kafka rồi ghi vào DynamoDB. Việc ghi do thư viện Feast nằm ngay trong chương trình này làm. Chạy tay đến Phase 3.'
       technology 'Python'
       icon tech:python
       style {
@@ -78,9 +78,9 @@ model {
       }
     }
 
-    feast = service 'Feast' {
+    feast = service 'Feast: danh mục' {
       #running
-      description 'Danh mục feature. Không lưu số và không tính gì. push.py, API và lúc train dùng cùng định nghĩa.'
+      description 'Tên, kiểu và nơi cất của từng feature. Số liệu không đi qua đây. push.py, API và lúc train dùng cùng định nghĩa.'
       link http://feast.localhost
     }
 
@@ -236,8 +236,8 @@ model {
   simulator .manual aws.kafka.payments 'nạp một ngày 30/12'
   simulator .manual aws.s3.lake 'lịch sử từ 01/09'
   aws.kafka.counts .manual eks.push 'đọc kết quả'
-  eks.push .manual aws.dynamodb 'ghi đè số mới nhất, qua Feast'
-  eks.push .manual eks.feast 'dùng định nghĩa'
+  eks.push .manual aws.dynamodb 'ghi đè số mới nhất, bằng thư viện Feast'
+  eks.push .manual eks.feast 'đọc định nghĩa'
   eks.flink .planned aws.s3.lake 'ghi mọi kết quả, theo từng đợt khoảng một phút. Phase 3'
 
   aws.kafka.payments .running eks.flink 'đọc từng giao dịch'
@@ -285,7 +285,7 @@ model {
   eks.argocd .running eks.diagrams 'áp dụng'
 
   customer .planned eks.api 'quẹt thẻ, chờ trả lời'
-  eks.api .planned aws.dynamodb 'lấy số mới nhất, qua Feast'
+  eks.api .planned aws.dynamodb 'lấy số mới nhất, bằng thư viện Feast'
   eks.api .planned aws.endpoint 'xin điểm'
   eks.api .planned aws.kafka.payments 'ghi lại giao dịch và quyết định'
   aws.training .planned eks.mlflow 'ghi điểm và model'

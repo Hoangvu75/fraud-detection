@@ -59,7 +59,7 @@ views {
       notes 'Chưa có, Phase 4. Thẻ c01901, ngày 30/12 lúc 12:11, thanh toán 135.000 đ. Hiện bộ giả lập đóng vai khách.'
     }
     eks.api <- aws.dynamodb 'lấy số mới nhất' {
-      notes 'Chưa có, Phase 4. API đọc số đã biết từ trước, qua Feast. Lần quẹt này chưa nằm trong số đó.'
+      notes 'Chưa có, Phase 4. API đọc số đã biết từ trước, bằng thư viện Feast. Lần quẹt này chưa nằm trong số đó.'
       color muted
       line dashed
     }
@@ -89,7 +89,7 @@ views {
       notes 'Chạy tay. Bạn tự khởi động push.py trong WSL. push.py đọc kết quả từ Kafka.'
     }
     eks.push -[manual]-> aws.dynamodb 'ghi đè số mới nhất' {
-      notes 'Chạy tay. push.py đưa kết quả cho Feast, Feast ghi đè số mới nhất vào DynamoDB. DynamoDB giữ 5 lần và 4.183.000 đ.'
+      notes 'Chạy tay. push.py gọi thư viện Feast để ghi đè số mới nhất vào DynamoDB. DynamoDB giữ 5 lần và 4.183.000 đ.'
     }
   }
 

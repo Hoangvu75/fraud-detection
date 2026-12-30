@@ -1,6 +1,6 @@
 # Kế hoạch: phát hiện gian lận thẻ theo thời gian thực
 
-Bắt đầu ngày 2026-12-30. Đang ở Phase 0.
+Bắt đầu ngày 2026-12-30. Phase 0 xong, kết quả ở [notes/trial.md](notes/trial.md).
 
 ## 1. Bài toán
 
@@ -102,13 +102,13 @@ Ba quyết định quan trọng:
 
 ## 5. Floci hay LocalStack
 
-Theo tài liệu của hai bên, tra ngày 2026-12-30. Chưa chạy thử.
+Cột Floci đã chạy thử ở Phase 0. Cột LocalStack theo tài liệu, tra ngày 2026-12-30.
 
 | | Floci (miễn phí, MIT) | LocalStack Student |
 |---|---|---|
 | Flink | Bản 1.15 đến 2.3, Flink thật | Cao nhất 1.20, song song cố định là 1 |
 | Lưu trạng thái Flink (snapshot) | Tạo được, chưa khôi phục được qua API | Không có |
-| Airflow | Đến 3.3.1, là bản mới nhất AWS công bố mà tôi tìm được | Đến 3.0.6 |
+| Airflow | 3.3.1, nhưng chỉ ở bản build hằng đêm. Bản chính thức 2.7.0 dừng ở Airflow 2.11.2 | Đến 3.0.6 |
 | SageMaker train và endpoint | Có, container thật | Có |
 | SageMaker Pipelines, Model Registry | Không | Có |
 | Cần token | Không | Có, và gắn với tài khoản sinh viên của bạn |
@@ -186,8 +186,9 @@ Chạy cùng bộ Terraform trên LocalStack. Dựng lại phần train bằng S
 
 | Rủi ro | Cách xử lý |
 |---|---|
-| **RAM.** Cluster chứng khoán đã xóa ngày 2026-12-30, nên WSL còn trống khoảng 16 GB. Bộ mới ước chừng 8 GB, chưa đo | Đo từng thứ ở Phase 0. Airflow chỉ bật khi cần |
-| Flink không ghi thẳng được vào bảng DynamoDB của Feast, vì Feast có định dạng riêng | Đẩy qua Feast (push). Đo xem mất thêm bao nhiêu mili giây ở Phase 0 |
+| **RAM.** Cluster chứng khoán đã xóa ngày 2026-12-30, nên WSL còn trống khoảng 16 GB. Bộ mới đo được khoảng 4,4 GB | Còn dư nhiều. Mỗi ứng dụng Flink thêm khoảng 1,3 đến 1,7 GB, nên gom nhiều câu SQL vào một ứng dụng |
+| Flink không ghi thẳng được vào bảng DynamoDB của Feast, vì Feast có định dạng riêng | Đẩy qua Feast (push). Đã chạy được ở Phase 0 |
+| Flink khởi động lại thì đọc Kafka từ đầu, nên mỗi giao dịch bị ghi vào kho hai lần (gặp thật ở Phase 0) | Phase 3: ghi theo mã giao dịch để lần sau đè lên lần trước, và khởi động từ checkpoint |
 | Flink SQL không cho trộn cửa sổ 1 giờ và 7 ngày trong một câu khi chạy liên tục | Mỗi độ dài một câu. Nếu quá vướng thì viết phần đó bằng Java, vẫn một code cho hai cách chạy |
 | Flink trên Floci nhận file JAR, tài liệu không nhắc tới Python | Một JAR nhỏ chỉ để chạy các file SQL |
 | Floci mới ra đời tháng 2/2026 và đổi nhanh | Ghim phiên bản. Kafka, Flink, Airflow bên trong là đồ thật, nên nếu cần có thể chạy chúng không qua Floci |

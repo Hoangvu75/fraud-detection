@@ -1,0 +1,28 @@
+[project]
+name = "training"
+version = "0.0.0"
+requires-python = "==3.12.*"
+dependencies = [
+    "lightgbm==4.7.0",
+    "pandas==3.1.2",
+    "pyarrow==27.0.0",
+    "fastapi==0.170.4",
+    "uvicorn==0.58.0",
+]
+
+[dependency-groups]
+dev = [
+    "mypy",
+    "pandas-stubs",
+    "ruff",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+extend-include = ["train", "serve"]
+
+[tool.ruff.lint.per-file-ignores]
+# Training must record every failure reason for SageMaker, including unexpected errors.
+train = ["BLE001"]

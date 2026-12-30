@@ -23,13 +23,13 @@ views {
       Chưa có: màu xám, viền đứt, mờ. Mô tả ghi phase, ví dụ Phase 4.
     '''
 
-    include customer, simulator
+    include customer, eks.simulator
 
     group 'Trả lời khách, trong 0,1 giây' {
       include eks.api, aws.endpoint
     }
     group 'Đếm liên tục' {
-      include aws.kafka.payments, eks.flink, aws.kafka.counts, eks.push, eks.feast
+      include aws.kafka.payments, aws.kafka.complaints, eks.flink, aws.kafka.counts, eks.push, eks.feast
     }
     group 'Cất số liệu' {
       include aws.dynamodb, aws.s3.lake
@@ -51,7 +51,6 @@ views {
       Ví dụ thẻ c01901, ngày 30/12 lúc 12:11, số tiền 135.000 đ.
       API trả lời trước, bằng số đã biết. Việc đếm lần quẹt này xảy ra sau, và phục vụ lần sau.
       Đang chạy: màu thường, nét liền.
-      Chạy tay: màu hổ phách, nét đứt. Việc chạy được, nhưng bạn tự khởi động trong WSL.
       Chưa có: màu xám, viền đứt, mờ. Mô tả ghi phase, ví dụ Phase 4.
     '''
 
@@ -85,11 +84,14 @@ views {
     eks.flink -[running]-> aws.kafka.counts 'số lần, tổng tiền trong 1 giờ' {
       notes 'Đang chạy. Với thẻ c01901, Flink đếm 5 lần mua và 4.183.000 đ trong 1 giờ qua. Số này phục vụ lần quẹt sau.'
     }
-    aws.kafka.counts -[manual]-> eks.push 'đọc kết quả' {
-      notes 'Chạy tay. Bạn tự khởi động push.py trong WSL. push.py đọc kết quả từ Kafka.'
+    eks.flink -[running]-> aws.s3.lake 'cất lại để train sau này' {
+      notes 'Đang chạy. Việc này xảy ra mỗi 5 phút. Không ai chờ bước này.'
     }
-    eks.push -[manual]-> aws.dynamodb 'ghi đè số mới nhất' {
-      notes 'Chạy tay. push.py gọi thư viện Feast để ghi đè số mới nhất vào DynamoDB. DynamoDB giữ 5 lần và 4.183.000 đ.'
+    aws.kafka.counts -[running]-> eks.push 'đọc kết quả' {
+      notes 'Đang chạy. push.py đọc kết quả từ Kafka.'
+    }
+    eks.push -[running]-> aws.dynamodb 'ghi đè số mới nhất' {
+      notes 'Đang chạy. push.py gọi thư viện Feast để ghi đè số mới nhất vào DynamoDB. DynamoDB giữ 5 lần và 4.183.000 đ.'
     }
   }
 
@@ -99,7 +101,6 @@ views {
     description '''
       Airflow gọi một lần train, rồi model được chọn qua pull request.
       Đang chạy: màu thường, nét liền.
-      Chạy tay: màu hổ phách, nét đứt. Việc chạy được, nhưng bạn tự khởi động trong WSL.
       Chưa có: màu xám, viền đứt, mờ. Mô tả ghi phase, ví dụ Phase 4.
     '''
 
@@ -126,17 +127,18 @@ views {
     title 'Code đi vào hệ thống thế nào'
     order 4
     description '''
-      Bạn merge pull request vào GitHub. Argo CD theo dõi nhánh main của repo gitops rồi áp dụng lên EKS. Repo fraud-detection đưa DAG cho Airflow và câu SQL cho Flink.
+      Bạn merge pull request vào GitHub. Argo CD theo dõi nhánh main của repo gitops rồi áp dụng lên EKS. Repo fraud-detection đưa DAG cho Airflow, và image cho Flink, push.py, Feast cùng bộ giả lập.
       Đang chạy: màu thường, nét liền.
-      Chạy tay: màu hổ phách, nét đứt. Việc chạy được, nhưng bạn tự khởi động trong WSL.
       Chưa có: màu xám, viền đứt, mờ. Mô tả ghi phase, ví dụ Phase 4.
     '''
 
     include engineer, github, github.code, github.gitops, github.terraform
     include eks.argocd
-    include eks.flink, eks.airflow, eks.mlflow, eks.feast, eks.dbx, eks.eso, eks.gateway
+    include eks.simulator, eks.flink, eks.push, eks.airflow, eks.mlflow, eks.feast, eks.dbx, eks.eso, eks.gateway
 
     exclude eks.eso -> eks.flink
+    exclude eks.eso -> eks.push
+    exclude eks.eso -> eks.simulator
     exclude eks.eso -> eks.airflow
     exclude eks.eso -> eks.mlflow
     exclude eks.eso -> eks.dbx
@@ -155,14 +157,14 @@ views {
     title 'Secret nằm ở đâu'
     order 5
     description '''
-      Terraform tạo mật khẩu. External Secrets đọc Secrets Manager và tạo Secret cho bốn dịch vụ.
+      Terraform tạo mật khẩu. External Secrets đọc Secrets Manager và tạo Secret cho sáu dịch vụ.
       Đang chạy: màu thường, nét liền.
       Chạy tay: màu hổ phách, nét đứt. Việc chạy được, nhưng bạn tự khởi động trong WSL.
       Chưa có: màu xám, viền đứt, mờ. Mô tả ghi phase, ví dụ Phase 4.
     '''
 
     include github.terraform, aws.secrets, eks.eso
-    include eks.flink, eks.airflow, eks.mlflow, eks.dbx
+    include eks.simulator, eks.flink, eks.push, eks.airflow, eks.mlflow, eks.dbx
 
     autoLayout LeftRight 120 70
   }
@@ -173,7 +175,6 @@ views {
     description '''
       Traefik Gateway dẫn các trang *.localhost. DBX chỉ đọc RDS, DynamoDB, fraud-lake và Kafka.
       Đang chạy: màu thường, nét liền.
-      Chạy tay: màu hổ phách, nét đứt. Việc chạy được, nhưng bạn tự khởi động trong WSL.
       Chưa có: màu xám, viền đứt, mờ. Mô tả ghi phase, ví dụ Phase 4.
     '''
 

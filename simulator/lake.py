@@ -1,4 +1,5 @@
 import os
+from datetime import datetime
 
 import pandas as pd
 import pyarrow as pa  # type: ignore[import-untyped]
@@ -71,6 +72,15 @@ def write_table(
             identifier, schema=arrow.schema, properties=KEEP_FEW_METADATA_FILES
         )
     table.overwrite(arrow)
+
+
+def holds_payments_from(moment: datetime) -> bool:
+    try:
+        table = open_catalog().load_table("fraud.payments")
+    except NoSuchTableError:
+        return False
+    later = f"paid_at >= '{moment.isoformat()}'"
+    return len(table.scan(later, ("payment_id",), limit=1).to_arrow()) > 0
 
 
 def write_world(world: World) -> None:

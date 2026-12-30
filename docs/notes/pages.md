@@ -26,11 +26,11 @@ kubectl --kubeconfig ~/.kube/fraud -n airflow get secret login -o jsonpath='{.da
 
 | Kết nối | Mở tới đâu | Là gì |
 |---|---|---|
-| S3: Iceberg | `fraud` → Views → `payments`, `cards`, `shops`, `complaints` | Lịch sử đầy đủ, dùng để train |
-| S3: Iceberg | `fraud` → Views → `card_1h` | Kết quả Flink đếm cho từng giao dịch, một ngày 30/12. Đây là file lịch sử của Feast trên S3 |
+| S3: Iceberg | `fraud` → Views → `payments`, `cards`, `shops`, `complaints` | Lịch sử đầy đủ, dùng để train. Flink ghi thêm mỗi 5 phút |
+| S3: Iceberg | `fraud` → Views → `card_1h` | Kết quả Flink đếm cho từng giao dịch, từ 01/09. Feast đọc lịch sử ở đây |
 | S3: Iceberg | `simulator` → Views → `truth` | Đáp án thật của simulator. Không feature nào được đọc bảng này |
 | DynamoDB | `fraud.card_1h` | Feature mới nhất của từng thẻ, dùng lúc quyết định. Feast mã hoá cả tên thẻ lẫn giá trị, nên nhìn thẳng vào đây không đọc được |
-| MSK: Kafka | Topics → `payments` (giao dịch vào), `card_1h` (kết quả Flink đếm) → Messages | Dòng sự kiện |
+| MSK: Kafka | Topics → `payments` (giao dịch vào), `complaints` (khiếu nại), `card_1h` (kết quả Flink đếm) → Messages | Dòng sự kiện, có tin mới sau vài giây |
 | RDS: mlflow | `public` → Tables | Nơi MLflow cất điểm số. Xem trên trang MLflow dễ hơn |
 
 Tìm theo từ khóa trong Kafka không đủ: DBX chỉ quét tối đa 5.000 tin nhắn, nên với thẻ `c01901` nó ra 6 dòng thay vì 12. Muốn tìm đủ thì bấm đúp vào `S3: Iceberg` rồi chạy:

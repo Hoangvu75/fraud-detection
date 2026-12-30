@@ -1,8 +1,9 @@
 import argparse
+import sys
 from dataclasses import replace
 from datetime import date, datetime, time
 
-from lake import write_world
+from lake import holds_payments_from, write_world
 from settings import Settings, vietnam
 from world import known_at, make_world
 
@@ -14,6 +15,8 @@ def main() -> None:
     until = date.fromisoformat(args.until)
     settings = Settings()
     now = datetime.combine(until, time.min, tzinfo=vietnam(settings))
+    if holds_payments_from(now):
+        sys.exit("The lake holds live payments too, and this would delete them")
     script = make_world(settings)
     known = known_at(script, now)
     # Live payments need their true answer too, so the truth is ahead of the payments: join the two

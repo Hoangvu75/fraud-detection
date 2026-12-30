@@ -165,6 +165,8 @@ Bắt đầu bằng luật tay như "trên 5 triệu thì chặn", rồi LightGB
 
 Các feature của Phase 2 giờ được tính liên tục, khai báo trong Feast và để sẵn trong DynamoDB.
 
+**Đã làm trước, từ 30/12/2026:** cả luồng tự chạy trên EKS với một cặp feature (số lần và tổng tiền trong 1 giờ). Bộ giả lập gửi giao dịch đúng giờ, Flink đếm và cất vào S3, `push.py` ghi số mới nhất vào DynamoDB. Phần còn lại của phase này là thêm feature và hai cái bẫy dưới đây.
+
 **Bạn học:** giờ xảy ra khác giờ đến, giao dịch đến muộn, cửa sổ thời gian. Có hai bẫy sẽ gặp thật:
 
 - Thẻ A mua 9 lần rồi im 2 tiếng. Con số "9 lần trong 1 giờ" vẫn nằm trong kho, vì không có sự kiện mới nào để cập nhật nó.
@@ -209,9 +211,10 @@ Chạy cùng bộ Terraform trên LocalStack. Dựng lại phần train bằng S
 |---|---|
 | **RAM.** Cluster chứng khoán đã xóa ngày 2026-12-30, nên WSL còn trống khoảng 16 GB. Cả bộ đang chạy dùng khoảng 7 GB, tính cả Airflow và Flink | Còn dư khoảng 9 GB. Mỗi ứng dụng Flink thêm khoảng 1 đến 1,7 GB, nên gom nhiều câu SQL vào một ứng dụng |
 | Flink không ghi thẳng được vào bảng DynamoDB của Feast, vì Feast có định dạng riêng | Đẩy qua Feast (push). Đã chạy được ở Phase 0 |
-| Flink khởi động lại thì đọc Kafka từ đầu, nên mỗi giao dịch bị ghi vào kho hai lần (gặp thật ở Phase 0) | Đã xử lý bằng Flink operator: giết cả hai pod thì job chạy tiếp từ checkpoint, số dòng không đổi. Phase 3 phải thử lại với bảng Iceberg |
-| Topic `card_1h` có hai phần (partition) và Flink ghi không kèm khóa, nên kết quả của cùng một thẻ nằm ở cả hai phần và có thể được đọc sai thứ tự. Đo thật: 2 trên 3.746 thẻ trong Feast giữ số cũ | Phase 3 ghi kèm khóa là mã thẻ, rồi so lại toàn bộ thẻ |
-| Lúc đọc lịch sử, Feast với DuckDB bỏ qua `s3_endpoint_override` và hỏi thẳng AWS thật (bị từ chối vì key giả) | Tạo secret S3 trỏ về Floci trong DuckDB trước khi gọi. Đã thử, kết quả đúng thời điểm |
+| Flink khởi động lại thì đọc Kafka từ đầu, nên mỗi giao dịch bị ghi vào kho hai lần (gặp thật ở Phase 0) | Đã xử lý bằng Flink operator: giết cả hai pod thì job chạy tiếp từ checkpoint, số dòng không đổi. Thử lại với bảng Iceberg ngày 30/12: giết Flink, bộ giả lập và `push.py` cùng lúc, không giao dịch nào thiếu hay trùng |
+| Topic `card_1h` có hai phần (partition) và Flink ghi không kèm khóa, nên kết quả của cùng một thẻ nằm ở cả hai phần và có thể được đọc sai thứ tự. Đo thật: 2 trên 3.746 thẻ trong Feast giữ số cũ | Đã sửa: Flink ghi kèm khóa là mã thẻ. So lại toàn bộ 3.581 thẻ, không thẻ nào sai |
+| Vài thư viện (DuckDB, PyArrow, pyiceberg) không đọc địa chỉ của Floci mà hỏi thẳng AWS thật (bị từ chối vì key giả) | Khai báo địa chỉ và vùng ở từng nơi dùng. Feast đọc lịch sử từ bảng Iceberg, địa chỉ nằm trong biến `PYICEBERG_CATALOG__FRAUD__S3__ENDPOINT` |
+| Mỗi 5 phút Flink ghi thêm file nhỏ vào S3, nên sau vài tuần đọc sẽ chậm dần | Phase 5: một DAG gom file nhỏ và bỏ phiên bản cũ mỗi đêm |
 | Flink SQL không cho trộn cửa sổ 1 giờ và 7 ngày trong một câu khi chạy liên tục | Mỗi độ dài một câu. Nếu quá vướng thì viết phần đó bằng Java, vẫn một code cho hai cách chạy |
 | Floci mới ra đời tháng 2/2026 và đổi nhanh | Ghim phiên bản. Kafka và Kubernetes bên trong là đồ thật, nên nếu cần có thể chạy chúng không qua Floci |
 | Floci cần quyền điều khiển Docker trên máy | Chỉ mở cổng cho máy này, dùng image ghim theo digest |

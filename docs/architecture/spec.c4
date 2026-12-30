@@ -1,0 +1,48 @@
+specification {
+  element actor {
+    style {
+      shape person
+    }
+  }
+
+  element system
+  element service
+  element repository
+  element topic {
+    style {
+      shape queue
+    }
+  }
+  element bucket {
+    style {
+      shape storage
+    }
+  }
+  element store {
+    style {
+      shape storage
+    }
+  }
+
+  tag running {
+    color green
+  }
+  tag manual {
+    color amber
+  }
+  tag planned {
+    color gray
+  }
+
+  relationship running {
+    line solid
+  }
+  relationship manual {
+    color amber
+    line dashed
+  }
+  relationship planned {
+    color muted
+    line dashed
+  }
+}

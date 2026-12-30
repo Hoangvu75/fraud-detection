@@ -2,6 +2,7 @@
 
 | Công nghệ | Trang | Xem gì | Đăng nhập |
 |---|---|---|---|
+| **Biểu đồ kiến trúc** (LikeC4) | http://architecture.localhost | Các phần nối với nhau thế nào, từng bước một. Sửa trong `docs/architecture`, push lên `main` là trang tự đổi | Không |
 | Floci (S3, EKS, RDS, DynamoDB, SageMaker, Athena, Secrets Manager) | http://localhost:4566/_floci/ui | Danh sách tài nguyên AWS đang có | Không |
 | Iceberg, RDS, DynamoDB, Kafka | http://dbx.localhost | Dữ liệu bên trong từng nơi | Mật khẩu, lệnh 1 |
 | Argo CD | http://argocd.localhost | Những gì đang chạy trên EKS | `admin`, lệnh 2 |

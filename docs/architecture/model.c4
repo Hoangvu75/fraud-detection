@@ -1,0 +1,286 @@
+model {
+  customer = actor 'Khách quẹt thẻ' {
+    description 'Khách quẹt thẻ. Hiện bộ giả lập đóng vai này.'
+  }
+
+  simulator = service 'Bộ giả lập' {
+    #manual
+    description 'Python, chạy trong WSL. Tạo giao dịch, khiếu nại đến trễ, và đáp án thật.'
+    technology 'Python'
+    icon tech:python
+    style {
+      color amber
+    }
+  }
+
+  engineer = actor 'Bạn' {
+    description 'Bạn merge pull request.'
+  }
+
+  github = system 'GitHub' {
+    #running
+    description 'Ba repo của project.'
+    technology 'GitHub'
+    icon tech:github
+
+    code = repository 'fraud-detection' {
+      #running
+      description 'Code, câu SQL và DAG.'
+      technology 'GitHub'
+      icon tech:github
+    }
+
+    gitops = repository 'fraud-detection-gitops' {
+      #running
+      description 'Những gì chạy trên EKS.'
+      technology 'GitHub'
+      icon tech:github
+    }
+
+    terraform = repository 'fraud-detection-terraform' {
+      #running
+      description 'Tài nguyên AWS.'
+      technology 'Terraform'
+      icon tech:terraform
+    }
+  }
+
+  eks = system 'EKS' {
+    #running
+    description 'k3s thật do Floci dựng.'
+    icon tech:k3s
+
+    api = service 'API quyết định' {
+      #planned
+      description 'Trả lời trong 0,1 giây: cho qua, xác minh, chặn. Phase 4'
+      style {
+        color muted
+        opacity 40%
+        border dashed
+      }
+    }
+
+    flink = service 'Flink' {
+      #running
+      description 'Java và SQL. Job card-1h đếm giao dịch của từng thẻ trong 1 giờ qua. Trong Argo CD đây là ứng dụng streaming.'
+      technology 'Java và SQL'
+      icon tech:apache-flink
+      link http://flink.localhost
+    }
+
+    push = service 'push.py' {
+      #manual
+      description 'Python. Đọc kết quả Flink từ Kafka rồi đưa cho Feast. Feast ghi vào DynamoDB. Dùng Feast như một thư viện. Chạy tay đến Phase 3.'
+      technology 'Python'
+      icon tech:python
+      style {
+        color amber
+      }
+    }
+
+    feast = service 'Feast' {
+      #running
+      description 'Danh mục feature. Không lưu số và không tính gì. push.py, API và lúc train dùng cùng định nghĩa.'
+      link http://feast.localhost
+    }
+
+    airflow = service 'Airflow' {
+      #running
+      description 'Hiện một DAG thử với hai bước: đếm số dòng, rồi train. Từ Phase 5 thì chạy mỗi đêm.'
+      icon tech:airflow
+      link http://airflow.localhost
+    }
+
+    mlflow = service 'MLflow' {
+      #running
+      description 'Điểm của mỗi lần train và nơi đăng ký model. Hiện còn trống. Lần chạy thật đầu tiên ở Phase 2.'
+      link http://mlflow.localhost
+    }
+
+    monitoring = service 'Prometheus, Grafana' {
+      #planned
+      description 'Thu số đo của API và Flink. Phase 7'
+      technology 'Prometheus, Grafana'
+      icon tech:prometheus
+      style {
+        color muted
+        opacity 40%
+        border dashed
+      }
+    }
+
+    dbx = service 'DBX' {
+      #running
+      description 'Một trang để xem RDS, DynamoDB, Iceberg và Kafka. Chỉ đọc.'
+      link http://dbx.localhost
+    }
+
+    argocd = service 'Argo CD' {
+      #running
+      description 'Áp dụng những gì repo gitops khai báo.'
+      technology 'Argo CD'
+      icon tech:argocd
+      link http://argocd.localhost
+    }
+
+    eso = service 'External Secrets' {
+      #running
+      description 'Tạo Secret trong Kubernetes từ Secrets Manager.'
+    }
+
+    gateway = service 'Traefik Gateway' {
+      #running
+      description 'Dẫn mọi trang *.localhost tới đúng dịch vụ.'
+      technology 'Traefik'
+      icon tech:traefik-proxy
+    }
+  }
+
+  aws = system 'AWS (Floci)' {
+    #running
+    description 'Giả lập AWS trên máy này, địa chỉ http://localhost:4566.'
+    link http://localhost:4566
+
+    kafka = service 'MSK (Kafka)' {
+      #running
+      technology 'Kafka'
+      icon aws:managed-streaming-for-apache-kafka
+
+      payments = topic 'payments' {
+        #running
+        description 'Topic: từng giao dịch.'
+        icon tech:kafka
+      }
+
+      counts = topic 'card_1h' {
+        #running
+        description 'Topic card_1h: kết quả Flink đếm.'
+        icon tech:kafka
+      }
+    }
+
+    dynamodb = store 'DynamoDB' {
+      #running
+      description 'Chỉ giữ số mới nhất của từng thẻ. Mỗi lần ghi thì đè. Đọc trong vài mili giây khi thẻ được dùng.'
+      technology 'DynamoDB'
+      icon aws:dynamo-db
+    }
+
+    s3 = service 'S3' {
+      #running
+      technology 'S3'
+      icon aws:simple-storage-service
+
+      lake = bucket 'fraud-lake' {
+        #running
+        description 'fraud-lake: toàn bộ lịch sử, bảng Iceberg và file card_1h.parquet, dùng để train. Hôm nay file card_1h.parquet được chép bằng tay.'
+        technology 'S3'
+        icon aws:simple-storage-service
+      }
+
+      checkpoints = bucket 'fraud-flink' {
+        #running
+        description 'fraud-flink: chỗ Flink lưu trạng thái mỗi 10 giây.'
+        technology 'S3'
+        icon aws:simple-storage-service
+      }
+
+      models = bucket 'fraud-mlflow' {
+        #running
+        description 'fraud-mlflow: file model.'
+        technology 'S3'
+        icon aws:simple-storage-service
+      }
+    }
+
+    training = service 'SageMaker Training' {
+      #running
+      description 'Chạy một container để train, rồi dừng. Bản thử.'
+      technology 'SageMaker'
+      icon aws:sage-maker
+    }
+
+    endpoint = service 'SageMaker Endpoint' {
+      #planned
+      description 'Cho điểm của model qua HTTP. Phase 4'
+      technology 'SageMaker'
+      icon aws:sage-maker
+      style {
+        color muted
+        opacity 40%
+        border dashed
+      }
+    }
+
+    rds = store 'RDS PostgreSQL' {
+      #running
+      description 'Hai database: mlflow và airflow.'
+      technology 'PostgreSQL'
+      icon aws:rds
+    }
+
+    secrets = service 'Secrets Manager' {
+      #running
+      description 'Năm secret: airflow, airflow-database, mlflow-database, dbx, kafka.'
+      technology 'Secrets Manager'
+      icon aws:secrets-manager
+    }
+  }
+
+  simulator .manual aws.kafka.payments 'nạp một ngày 30/12'
+  simulator .manual aws.s3.lake 'lịch sử từ 01/09'
+  aws.kafka.counts .manual eks.push 'đọc kết quả'
+  eks.push .manual aws.dynamodb 'ghi đè số mới nhất, qua Feast'
+  eks.push .manual eks.feast 'dùng định nghĩa'
+  eks.flink .planned aws.s3.lake 'ghi mọi kết quả, theo từng đợt khoảng một phút. Phase 3'
+
+  aws.kafka.payments .running eks.flink 'đọc từng giao dịch'
+  eks.flink .running aws.kafka.counts 'số lần, tổng tiền trong 1 giờ'
+  eks.flink .running aws.s3.checkpoints 'lưu trạng thái'
+  eks.airflow .running aws.training 'gọi train, chờ xong'
+  aws.s3.lake .running aws.training 'đọc dữ liệu, bản thử'
+  eks.airflow .running aws.rds 'database của Airflow'
+  eks.mlflow .running aws.rds 'điểm số'
+  eks.mlflow .running aws.s3.models 'file model'
+  eks.dbx .running aws.rds 'chỉ đọc'
+  eks.dbx .running aws.dynamodb 'chỉ đọc'
+  eks.dbx .running aws.s3.lake 'chỉ đọc'
+  eks.dbx .running aws.kafka 'chỉ đọc'
+  github.gitops .running eks.argocd 'Argo CD theo dõi nhánh main'
+  eks.argocd .running eks.flink 'áp dụng'
+  eks.argocd .running eks.airflow 'áp dụng'
+  eks.argocd .running eks.mlflow 'áp dụng'
+  eks.argocd .running eks.feast 'áp dụng'
+  eks.argocd .running eks.dbx 'áp dụng'
+  eks.argocd .running eks.eso 'áp dụng'
+  eks.argocd .running eks.gateway 'áp dụng'
+  github.code .running eks.airflow 'lấy DAG mỗi 30 giây'
+  github.code .running eks.flink 'image chứa câu SQL'
+  engineer .running github.code 'merge pull request'
+  engineer .running github.gitops 'merge pull request'
+  engineer .running github.terraform 'merge, rồi chạy terraform apply'
+  github.terraform .manual aws 'terraform apply, chạy tay'
+  github.terraform .manual aws.secrets 'tạo mật khẩu ngẫu nhiên'
+  aws.secrets .running eks.eso 'đọc bằng key của Floci'
+  eks.eso .running eks.flink 'tạo Secret trong Kubernetes'
+  eks.eso .running eks.airflow 'tạo Secret trong Kubernetes'
+  eks.eso .running eks.mlflow 'tạo Secret trong Kubernetes'
+  eks.eso .running eks.dbx 'tạo Secret trong Kubernetes'
+
+  engineer .running eks.gateway 'mở các trang *.localhost'
+  eks.gateway .running eks.argocd 'dẫn tới trang'
+  eks.gateway .running eks.airflow 'dẫn tới trang'
+  eks.gateway .running eks.flink 'dẫn tới trang'
+  eks.gateway .running eks.mlflow 'dẫn tới trang'
+  eks.gateway .running eks.feast 'dẫn tới trang'
+  eks.gateway .running eks.dbx 'dẫn tới trang'
+
+  customer .planned eks.api 'quẹt thẻ, chờ trả lời'
+  eks.api .planned aws.dynamodb 'lấy số mới nhất, qua Feast'
+  eks.api .planned aws.endpoint 'xin điểm'
+  eks.api .planned aws.kafka.payments 'ghi lại giao dịch và quyết định'
+  aws.training .planned eks.mlflow 'ghi điểm và model'
+  eks.mlflow .planned aws.endpoint 'model được chọn qua pull request, bạn duyệt'
+  eks.monitoring .planned eks.api 'thu số đo'
+  eks.monitoring .planned eks.flink 'thu số đo'
+}

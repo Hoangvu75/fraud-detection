@@ -178,7 +178,7 @@ views {
     '''
 
     include engineer, eks.gateway
-    include eks.argocd, eks.airflow, eks.flink, eks.mlflow, eks.feast, eks.dbx
+    include eks.argocd, eks.airflow, eks.flink, eks.mlflow, eks.feast, eks.dbx, eks.diagrams
     include aws.rds, aws.dynamodb, aws.s3.lake, aws.kafka
 
     exclude eks.argocd -> eks.gateway
@@ -187,6 +187,7 @@ views {
     exclude eks.argocd -> eks.mlflow
     exclude eks.argocd -> eks.feast
     exclude eks.argocd -> eks.dbx
+    exclude eks.argocd -> eks.diagrams
     exclude eks.airflow -> aws.rds
     exclude eks.mlflow -> aws.rds
     exclude eks.flink -> aws.s3.lake

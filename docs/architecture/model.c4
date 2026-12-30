@@ -115,6 +115,12 @@ model {
       link http://dbx.localhost
     }
 
+    diagrams = service 'LikeC4' {
+      #running
+      description 'Trang bạn đang xem. Lấy docs/architecture từ nhánh main mỗi 30 giây.'
+      link http://architecture.localhost
+    }
+
     argocd = service 'Argo CD' {
       #running
       description 'Áp dụng những gì repo gitops khai báo.'
@@ -274,6 +280,9 @@ model {
   eks.gateway .running eks.mlflow 'dẫn tới trang'
   eks.gateway .running eks.feast 'dẫn tới trang'
   eks.gateway .running eks.dbx 'dẫn tới trang'
+  eks.gateway .running eks.diagrams 'dẫn tới trang'
+  github.code .running eks.diagrams 'lấy biểu đồ mỗi 30 giây'
+  eks.argocd .running eks.diagrams 'áp dụng'
 
   customer .planned eks.api 'quẹt thẻ, chờ trả lời'
   eks.api .planned aws.dynamodb 'lấy số mới nhất, qua Feast'

@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+.env
+*.jar
+target/
+data/
+.tmp/

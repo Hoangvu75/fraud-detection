@@ -1,0 +1,19 @@
+# AWS on this computer. Floci starts the containers of Kafka, Flink, Airflow and SageMaker itself, so it needs the
+# Docker socket, which is as good as root here: every port stays on 127.0.0.1.
+name: fraud
+services:
+  floci:
+    image: floci/floci:2.7.0@sha256:a1e100040c3930a17ac3cf475a26688bd9c11b87ddfed37a3064259312338687
+    container_name: floci
+    restart: unless-stopped
+    ports: ["127.0.0.1:4566:4566"]
+    environment:
+      FLOCI_STORAGE_MODE: hybrid
+      FLOCI_STORAGE_PERSISTENT_PATH: /app/data
+      FLOCI_DOCKER_NETWORK: fraud
+      FLOCI_HOSTNAME: floci
+      FLOCI_BASE_URL: http://floci:4566
+    volumes: ["data:/app/data", "/var/run/docker.sock:/var/run/docker.sock"]
+    networks: [fraud]
+volumes: {data: {}}
+networks: {fraud: {name: fraud}}

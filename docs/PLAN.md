@@ -1,0 +1,199 @@
+# Kế hoạch: phát hiện gian lận thẻ theo thời gian thực
+
+Bắt đầu ngày 2026-12-30. Đang ở Phase 0.
+
+## 1. Bài toán
+
+Khách quẹt thẻ. Trong khoảng 0,1 giây, hệ thống phải trả lời: **cho qua**, **chặn**, hay **đưa người kiểm tra**.
+
+Ví dụ: thẻ A thường mua 2 đến 3 lần mỗi ngày, mỗi lần khoảng 200 nghìn. Tối nay thẻ này mua 9 lần trong 10 phút, ở 9 cửa hàng lạ. Từng giao dịch riêng lẻ trông bình thường. Chỉ khi biết "9 lần trong 10 phút" mới thấy lạ, và con số đó phải có ngay lúc giao dịch thứ 9 đến, không đợi tối mới tính.
+
+### Khác gì project chứng khoán
+
+| | Chứng khoán | Gian lận thẻ |
+|---|---|---|
+| Nhịp | Mỗi tối một lần | Từng giao dịch, liên tục |
+| Đáp án đến khi nào | Đúng 5 phiên sau | Vài ngày đến vài tuần, và có giao dịch không bao giờ có đáp án |
+| Model có học được không | Gần như không, thị trường quá nhiễu | Có, vì kẻ gian để lại dấu vết |
+| Thế giới có đổi không | Đổi, nhưng train lại không giúp gì | Kẻ gian đổi cách làm, nên train lại có ích thật |
+| Sai thì mất gì | Khó đo | Đo được bằng tiền |
+
+Hai dòng "học được" và "train lại có ích" là lý do chính chọn bài này. Project trước dạy cả dây chuyền nhưng model không có gì để khoe. Ở đây bạn sẽ thấy model tốt lên, xấu đi, và được cứu lại.
+
+### Dữ liệu
+
+Tự viết bộ giả lập, vì dữ liệu thẻ thật không ai công bố. Ý tưởng dựa trên [Fraud Detection Handbook](https://fraud-detection-handbook.github.io/fraud-detection-handbook/Chapter_3_GettingStarted/SimulatedDataset.html), nhưng không dùng code của họ vì giấy phép GPL.
+
+- **Được:** biết đáp án thật của mọi giao dịch, kể cả giao dịch đã chặn. Ngân hàng thật không có điều này, nên ta đo được những thứ họ chỉ đoán. Ta cũng tua nhanh được thời gian: một tuần trong vài phút.
+- **Mất:** điểm của model không nói gì về đời thật. README phải ghi rõ điều đó.
+
+## 2. Bạn sẽ học gì
+
+| Kiến thức MLOps | Mới hay củng cố |
+|---|---|
+| Dữ liệu lệch: cứ 1000 giao dịch chỉ khoảng 8 gian lận, nên đoán "tất cả đều sạch" cũng đúng 99,2% | Mới |
+| Chọn ngưỡng chặn theo tiền, không theo điểm | Mới |
+| Feature tính trên dòng dữ liệu, và cách giữ nó giống hệt lúc train | Mới, nối tiếp bài lệch train và serve |
+| Đáp án đến trễ, và đáp án bị che vì ta đã chặn | Mới |
+| Drift thật: khi nào train lại, và đo xem có ích không | Củng cố, lần này kết quả khác |
+| Chạy thử model mới trong bóng tối (shadow) | Mới, họ hàng của canary |
+| Giới hạn thời gian trả lời, và làm gì khi model chết | Mới |
+| Registry, cổng chất lượng, pull request chọn model, theo dõi | Củng cố, làm nhanh |
+
+## 3. Công cụ mới, nói ngắn gọn
+
+- **Kafka:** cuốn sổ ghi sự kiện. Ai cũng ghi thêm vào cuối, nhiều nơi cùng đọc, đọc lại từ đầu được.
+- **Flink:** chương trình chạy mãi, đọc sổ đó và luôn giữ sẵn các con số như "thẻ A mua mấy lần trong 1 giờ qua". Chết giữa chừng thì chạy tiếp từ chỗ dở, không đếm sót hay đếm đúp trong trạng thái của nó.
+- **Airflow:** người lập lịch cho việc theo mẻ, như train mỗi đêm. Cùng vai với Argo Workflows, nhưng là cái tên phổ biến nhất trong nghề dữ liệu.
+- **DynamoDB:** kho feature mới nhất để API hỏi. Vai của PostgreSQL ở project trước.
+- **Iceberg:** bảng dữ liệu trên S3 có lịch sử. "Cho tôi bảng này đúng như lúc train version 5" là một câu lệnh. Vai của DVC ở project trước.
+- **SageMaker:** AWS chạy hộ việc train và phục vụ model.
+
+### Công cụ cũ đi đâu
+
+Phần lớn vẫn dùng, để bạn ôn trên một bài toán khác.
+
+| Project chứng khoán | Ở đây | Ôn ở phase |
+|---|---|---|
+| MLflow | **Giữ**: ghi các lần train, registry, model card | 2, 5, 6 |
+| LightGBM, Optuna | **Giữ**. Lần này tinh chỉnh có thể thấy khác biệt thật | 2 |
+| Pandera | **Giữ**: chặn dữ liệu hỏng trước khi train | 1, 5 |
+| Feast | **Lên chính thức**. Trước chỉ làm thử một góc | 3, 5 |
+| Evidently | **Giữ**: drift | 6, 7 |
+| FastAPI, Prometheus, Grafana | **Giữ** | 4, 7 |
+| DVC | Đổi sang Iceberg. Cùng việc: đóng băng đúng dữ liệu đã train | 5 |
+| Argo Workflows | Đổi sang Airflow. Cùng việc: chạy các bước theo lịch, chạy bù | 5 |
+| KServe | Đổi sang SageMaker endpoint. Cùng việc: phục vụ model qua HTTP | 4 |
+| PostgreSQL làm online store | Đổi sang DynamoDB. Cùng việc: feature mới nhất cho API | 3 |
+| Cilium, Argo CD, Vault, Kyverno | Không dùng. Đó là nền tảng K8s, không phải MLOps | |
+
+Vì sao Feast lần này đáng dùng: có hai đối tượng (thẻ và cửa hàng), nhiều độ dài cửa sổ, và đáp án đến trễ. Ghép đúng "lúc đó đã biết gì" cho từng giao dịch là việc Feast sinh ra để làm.
+
+**Cách ôn:** mỗi phase mở đầu bằng một tình huống cũ lấy từ [review.md](https://github.com/Hoangvu75/stock-prediction/blob/main/docs/notes/review.md), rồi so công cụ cũ và mới trên cùng một việc.
+
+## 4. Kiến trúc
+
+```mermaid
+flowchart LR
+  sim[Bộ giả lập] -->|quẹt thẻ| api[API quyết định]
+  api -->|đọc feature| feast[Feast]
+  feast --- ddb[(DynamoDB)]
+  api -->|xin điểm| ep[SageMaker endpoint]
+  api -->|giao dịch và quyết định| kafka[[Kafka]]
+  sim -->|khiếu nại, đến trễ| kafka
+  kafka --> flink[Flink]
+  flink -->|feature mới nhất| feast
+  flink -->|toàn bộ lịch sử| lake[(Iceberg trên S3)]
+  lake -->|dữ liệu train đúng thời điểm| feast
+  feast --> airflow[Airflow]
+  airflow -->|train| sm[SageMaker training]
+  sm --> mlflow[MLflow registry]
+  mlflow -->|pull request, người duyệt| ep
+  kafka -->|chấm thử| shadow[Model mới, shadow]
+  api --> mon[Prometheus, Grafana]
+  flink --> mon
+```
+
+Ba quyết định quan trọng:
+
+1. **API quyết định, Flink chuẩn bị.** Khách chờ API, không chờ Flink. Flink chậm vài giây thì API vẫn trả lời, chỉ là feature cũ hơn vài giây.
+2. **Một định nghĩa feature, hai cách chạy.** Flink chạy cùng một câu SQL trên dòng sự kiện để phục vụ, và trên lịch sử để tạo dữ liệu train. Đây là cách chống lệch giữa train và serve.
+3. **Dùng lại những gì đã đúng:** Git chọn model đang chạy, câu trả lời nào cũng được ghi lại và tính lại để đối chiếu.
+
+## 5. Floci hay LocalStack
+
+Theo tài liệu của hai bên, tra ngày 2026-12-30. Chưa chạy thử.
+
+| | Floci (miễn phí, MIT) | LocalStack Student |
+|---|---|---|
+| Flink | Bản 1.15 đến 2.3, Flink thật | Cao nhất 1.20, song song cố định là 1 |
+| Lưu trạng thái Flink (snapshot) | Tạo được, chưa khôi phục được qua API | Không có |
+| Airflow | Đến 3.3.1, là bản mới nhất AWS công bố mà tôi tìm được | Đến 3.0.6 |
+| SageMaker train và endpoint | Có, container thật | Có |
+| SageMaker Pipelines, Model Registry | Không | Có |
+| Cần token | Không | Có, và gắn với tài khoản sinh viên của bạn |
+
+**Chọn Floci làm chính**, vì Flink và Airflow là hai thứ bạn muốn học nhất và Floci sát AWS hơn ở cả hai. **LocalStack dùng ở Phase 8**, cho phần Floci không có và để thử xem cùng bộ Terraform có chạy được ở nơi khác không.
+
+**Phiên bản:** Flink 2.2 (AWS hỗ trợ, và là bản mới nhất có đủ connector cho Kafka, DynamoDB và Iceberg), Airflow 3.3.1, Python 3.12.
+
+**Kafka hay Kinesis?** Kafka, qua dịch vụ MSK. Kinesis nhẹ hơn nhưng chỉ có ở AWS, còn Kafka gặp ở khắp nơi.
+
+## 6. Các phase
+
+Mỗi phase xong khi chạy được thật và có số đo, giống project trước.
+
+### Phase 0. Chạy thử trước khi hứa
+
+Dựng Floci rồi thử bốn việc nhỏ nhất: Flink đọc Kafka rồi đẩy feature qua Feast vào DynamoDB, ghi Iceberg, một DAG Airflow, một lần train và một endpoint SageMaker. Đo RAM từng thứ.
+
+**Xong khi:** cả bốn chạy, có bảng RAM. Cái nào hỏng thì đổi phương án ngay ở đây.
+
+### Phase 1. Thế giới giả lập
+
+Khách, cửa hàng, giao dịch, và ba kiểu gian lận: thẻ bị trộm mua dồn dập, cửa hàng bị cài máy đọc trộm, và số tiền tăng vọt. Khiếu nại đến sau 3 đến 30 ngày.
+
+**Bạn học:** dữ liệu lệch, vì sao "đúng 99%" vô nghĩa, và hai loại sai: bỏ lọt kẻ gian, chặn nhầm khách.
+
+### Phase 2. Model đầu tiên, chưa có real-time
+
+Bắt đầu bằng luật tay như "trên 5 triệu thì chặn", rồi LightGBM phải thắng được luật đó. Chia dữ liệu theo thời gian, chừa khoảng trống cho đáp án đến trễ. Chọn ngưỡng theo tiền.
+
+**Bạn học:** precision và recall bằng ví dụ, đường cong đánh đổi, tính tiền cho từng ngưỡng. **Bạn quyết:** ngưỡng chặn.
+
+### Phase 3. Kafka, Flink và Feast
+
+Các feature của Phase 2 giờ được tính liên tục, khai báo trong Feast và để sẵn trong DynamoDB.
+
+**Bạn học:** giờ xảy ra khác giờ đến, giao dịch đến muộn, cửa sổ thời gian. Có hai bẫy sẽ gặp thật:
+
+- Thẻ A mua 9 lần rồi im 2 tiếng. Con số "9 lần trong 1 giờ" vẫn nằm trong kho, vì không có sự kiện mới nào để cập nhật nó.
+- Lúc train, giao dịch hiện tại đã nằm trong phép đếm. Lúc phục vụ thì chưa.
+
+**Xong khi:** feature lúc phục vụ và lúc train khớp nhau trên mọi giao dịch, hoặc giải thích được từng chỗ lệch.
+
+### Phase 4. API quyết định
+
+Đọc feature, xin điểm, áp ngưỡng, trả lời. Mục tiêu 99% câu trả lời dưới 100 ms, đo bằng thử tải.
+
+**Bạn học:** model chết thì cho qua hết, chặn hết, hay lùi về luật tay? **Bạn quyết** câu này, vì nó là chuyện tiền chứ không phải kỹ thuật.
+
+### Phase 5. Airflow
+
+Mỗi đêm: gom đáp án mới về, tạo dữ liệu train, kiểm tra, train trên SageMaker, qua cổng chất lượng, mở pull request.
+
+**Bạn học:** Airflow so với Argo Workflows trên cùng một việc, chạy bù ngày cũ, và vì sao không được train trên những ngày chưa đủ đáp án.
+
+### Phase 6. Kẻ gian đổi cách làm
+
+Phần hay nhất. Bộ giả lập đổi chiến thuật giữa chừng, model tụt điểm thật, và ta phải nhận ra khi đáp án còn chưa về.
+
+**Bạn học:**
+
+- Giao dịch đã chặn thì không ai biết nó có gian lận thật không. Train lại chỉ trên phần được cho qua thì model dần mù đúng chỗ nó từng giỏi.
+- Cách chữa: cố ý cho qua ngẫu nhiên một phần nhỏ giao dịch đáng lẽ bị chặn, để lấy đáp án. Tốn bao nhiêu tiền, đáng không? Ta đo được cả hai.
+- Chạy model mới trong bóng tối, so với model cũ trên cùng giao dịch, rồi mới đổi.
+
+### Phase 7. Theo dõi và sự cố
+
+Cảnh báo tính bằng phút: tỉ lệ chặn, phân bố điểm, Flink trễ bao lâu, feature cũ bao nhiêu giây. Sau đó là hai sự cố ẩn, bạn tìm nguyên nhân từ triệu chứng.
+
+### Phase 8. LocalStack, và AWS thật nếu bạn muốn
+
+Chạy cùng bộ Terraform trên LocalStack. Dựng lại phần train bằng SageMaker Pipelines và Model Registry để so với Airflow và MLflow. Lên AWS thật là tùy chọn: tôi tính giá trước và chỉ làm khi bạn đồng ý.
+
+## 7. Rủi ro đã biết
+
+| Rủi ro | Cách xử lý |
+|---|---|
+| **RAM.** Cluster chứng khoán đã xóa ngày 2026-12-30, nên WSL còn trống khoảng 16 GB. Bộ mới ước chừng 8 GB, chưa đo | Đo từng thứ ở Phase 0. Airflow chỉ bật khi cần |
+| Flink không ghi thẳng được vào bảng DynamoDB của Feast, vì Feast có định dạng riêng | Đẩy qua Feast (push). Đo xem mất thêm bao nhiêu mili giây ở Phase 0 |
+| Flink SQL không cho trộn cửa sổ 1 giờ và 7 ngày trong một câu khi chạy liên tục | Mỗi độ dài một câu. Nếu quá vướng thì viết phần đó bằng Java, vẫn một code cho hai cách chạy |
+| Flink trên Floci nhận file JAR, tài liệu không nhắc tới Python | Một JAR nhỏ chỉ để chạy các file SQL |
+| Floci mới ra đời tháng 2/2026 và đổi nhanh | Ghim phiên bản. Kafka, Flink, Airflow bên trong là đồ thật, nên nếu cần có thể chạy chúng không qua Floci |
+| Floci cần quyền điều khiển Docker trên máy | Chỉ mở cổng cho máy này, dùng image ghim theo digest |
+
+## 8. Chưa đưa vào
+
+- **Mạng nơ-ron, đồ thị:** LightGBM là đủ cho bài này. Mục tiêu là hệ thống quanh model.
+- **LLM:** đã học ở project trước.

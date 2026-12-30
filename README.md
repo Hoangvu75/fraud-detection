@@ -1,6 +1,6 @@
 # Real-time card fraud detection
 
-Decides within about 0.1 seconds whether a card payment goes through, is blocked, or is checked by a person.
+Decides within about 0.1 seconds whether a card payment goes through, needs a confirmation from the card holder, or is blocked.
 Kafka, Flink, Feast, Airflow and SageMaker run on one computer, on an emulated AWS ([Floci](https://github.com/floci-io/floci)).
 
 > **Status:** the simulated world exists: 1.2 million payments, 9 frauds in every 1,000. Next is the first model.

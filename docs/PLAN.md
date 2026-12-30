@@ -1,6 +1,6 @@
 # Kế hoạch: phát hiện gian lận thẻ theo thời gian thực
 
-Bắt đầu ngày 2026-12-30. Phase 0 xong, kết quả ở [notes/trial.md](notes/trial.md).
+Bắt đầu ngày 2026-12-30. Phase 0 xong ([kết quả](notes/trial.md)). Đang ở Phase 1, bộ giả lập đã chạy ([bài đầu tiên](notes/imbalance.md)).
 
 ## 1. Bài toán
 
@@ -31,7 +31,7 @@ Tự viết bộ giả lập, vì dữ liệu thẻ thật không ai công bố.
 
 | Kiến thức MLOps | Mới hay củng cố |
 |---|---|
-| Dữ liệu lệch: cứ 1000 giao dịch chỉ khoảng 8 gian lận, nên đoán "tất cả đều sạch" cũng đúng 99,2% | Mới |
+| Dữ liệu lệch: cứ 1000 giao dịch chỉ khoảng 9 gian lận, nên đoán "tất cả đều sạch" cũng đúng 99,1% | Mới |
 | Chọn ngưỡng chặn theo tiền, không theo điểm | Mới |
 | Feature tính trên dòng dữ liệu, và cách giữ nó giống hệt lúc train | Mới, nối tiếp bài lệch train và serve |
 | Đáp án đến trễ, và đáp án bị che vì ta đã chặn | Mới |
@@ -65,7 +65,9 @@ Phần lớn vẫn dùng, để bạn ôn trên một bài toán khác.
 | Argo Workflows | Đổi sang Airflow. Cùng việc: chạy các bước theo lịch, chạy bù | 5 |
 | KServe | Đổi sang SageMaker endpoint. Cùng việc: phục vụ model qua HTTP | 4 |
 | PostgreSQL làm online store | Đổi sang DynamoDB. Cùng việc: feature mới nhất cho API | 3 |
-| Cilium, Argo CD, Vault, Kyverno | Không dùng. Đó là nền tảng K8s, không phải MLOps | |
+| Argo CD | **Giữ**, cho phần chạy trên EKS | |
+| Vault | Đổi sang AWS Secrets Manager và External Secrets | |
+| Cilium, Kyverno | Không dùng. Đó là nền tảng K8s, không phải MLOps | |
 
 Vì sao Feast lần này đáng dùng: có hai đối tượng (thẻ và cửa hàng), nhiều độ dài cửa sổ, và đáp án đến trễ. Ghép đúng "lúc đó đã biết gì" cho từng giao dịch là việc Feast sinh ra để làm.
 
@@ -100,6 +102,14 @@ Ba quyết định quan trọng:
 2. **Một định nghĩa feature, hai cách chạy.** Flink chạy cùng một câu SQL trên dòng sự kiện để phục vụ, và trên lịch sử để tạo dữ liệu train. Đây là cách chống lệch giữa train và serve.
 3. **Dùng lại những gì đã đúng:** Git chọn model đang chạy, câu trả lời nào cũng được ghi lại và tính lại để đối chiếu.
 
+### Ba repo
+
+| Repo | Chứa gì | Áp dụng thế nào |
+|---|---|---|
+| [fraud-detection](https://github.com/Hoangvu75/fraud-detection) | Code: giả lập, feature, train, API, DAG | |
+| [fraud-detection-terraform](https://github.com/Hoangvu75/fraud-detection-terraform) | Floci và mọi tài nguyên AWS: S3, Kafka, Airflow, EKS, PostgreSQL | `./floci/up.sh`. GitHub không với tới máy này nên merge không tự apply |
+| [fraud-detection-gitops](https://github.com/Hoangvu75/fraud-detection-gitops) | Những gì chạy trên EKS: Argo CD, gateway, MLflow, sau này là API và Grafana | Argo CD tự đồng bộ |
+
 ## 5. Floci hay LocalStack
 
 Cột Floci đã chạy thử ở Phase 0. Cột LocalStack theo tài liệu, tra ngày 2026-12-30.
@@ -111,6 +121,8 @@ Cột Floci đã chạy thử ở Phase 0. Cột LocalStack theo tài liệu, tr
 | Airflow | 3.3.1, nhưng chỉ ở bản build hằng đêm. Bản chính thức 2.7.0 dừng ở Airflow 2.11.2 | Đến 3.0.6 |
 | SageMaker train và endpoint | Có, container thật | Có |
 | SageMaker Pipelines, Model Registry | Không | Có |
+| EKS | Có, k3s thật | Chưa kiểm tra |
+| Trang quản lý | Có, http://localhost:4566/_floci/ui | Có |
 | Cần token | Không | Có, và gắn với tài khoản sinh viên của bạn |
 
 **Chọn Floci làm chính**, vì Flink và Airflow là hai thứ bạn muốn học nhất và Floci sát AWS hơn ở cả hai. **LocalStack dùng ở Phase 8**, cho phần Floci không có và để thử xem cùng bộ Terraform có chạy được ở nơi khác không.

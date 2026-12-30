@@ -37,7 +37,7 @@ jobs:
       - working-directory: training
         run: |
           uv sync --frozen
-          uv run --frozen mypy --strict --ignore-missing-imports split.py lake.py score.py rules.py learn.py exam.py model.py
+          uv run --frozen mypy --strict --ignore-missing-imports split.py lake.py score.py rules.py learn.py exam.py model.py thresholds.py
           uv run --frozen pytest -q
       - run: shellcheck history.sh streaming/build.sh
 

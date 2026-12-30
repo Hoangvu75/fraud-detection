@@ -41,6 +41,34 @@ LightGBM, 100 cây, chỉ dùng ba feature: số lần quẹt trong 1 giờ, t�
 - Model bỏ lọt 1.212 giao dịch, trong đó 987 là lần quẹt thứ nhất hoặc thứ hai trong giờ. Lúc đó ba feature này chưa có gì bất thường.
 - Mức 0,1035 chọn bằng chính đáp án của đề thi, chỉ để so công bằng với luật tay. Ngưỡng dùng thật sẽ chọn theo tiền, ở phần sau.
 
+## Xác minh, và hai ngưỡng tính theo tiền
+
+Ngân hàng có ba câu trả lời: cho qua, xác minh (khách bấm xác nhận trong app), chặn. Model chỉ cho điểm. Hai ngưỡng chia điểm thành ba vùng, và được chọn sao cho tổng tiền mất là ít nhất.
+
+Bốn giả định, không đo từ dữ liệu:
+
+| Giả định | Mặc định |
+|---|---|
+| Chặn nhầm một khách | 200.000 đồng |
+| Hỏi một khách thật | 5.000 đồng |
+| Khách thật bỏ ngang khi bị hỏi (tính như bị chặn nhầm) | 5% |
+| Kẻ gian vượt được xác minh | 10% |
+
+Với bốn số đó, tổng thiệt hại của tháng 11:
+
+| Cách làm | Tổng thiệt hại | Khách thật bị chặn | Khách thật bị hỏi |
+|---|---|---|---|
+| Cho qua hết | 6.510 triệu | 0 | 0 |
+| Luật: chặn trên 5 triệu | 2.388 triệu | 1.864 | 0 |
+| Model chỉ biết chặn, trên 0,0912 | 1.860 triệu | 2.415 | 0 |
+| Model có xác minh: hỏi trên 0,0198, chặn trên 0,2676 | 1.051 triệu | 623 | 14.786 |
+
+Trang kéo thử hai ngưỡng nằm cạnh model trong MLflow: mở lần chạy, tab **Artifacts**, file `thresholds.html`. Đổi giả định thì mức rẻ nhất cũng đổi. Chặn nhầm một khách mà mất 500.000 đồng thì ngưỡng chặn lên 0,6176.
+
+Hai ngưỡng được chọn trên chính đề thi. Để thử xem có phải ăn may không, tôi chọn lại chúng bằng một model học đến 22/09 và mười ngày sau đó, rồi đem áp vào tháng 11: thiệt hại 1.088 triệu, chỉ hơn mức rẻ nhất 3,5%.
+
+Phép tính này coi mỗi giao dịch là riêng lẻ. Thực tế, kẻ gian bị chặn một lần có thể bỏ đi hoặc thử tiếp.
+
 ## Nếu không chừa 29 ngày thì sao
 
 Cùng các giao dịch từ 01/09 đến 31/10, học hai lần:

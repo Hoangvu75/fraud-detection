@@ -161,7 +161,7 @@ Bắt đầu bằng luật tay như "trên 5 triệu thì chặn", rồi LightGB
 
 **Bạn học:** precision và recall bằng ví dụ, đường cong đánh đổi, tính tiền cho từng ngưỡng, và vì sao "model bắt được" khác "hệ thống ngăn được". **Bạn quyết:** hai ngưỡng.
 
-**Đã làm (30/12/2026):** luật tay và model LightGBM đầu tiên, chấm trên cùng một đề thi. Kết quả ở [exam.md](notes/exam.md). Còn lại: xác minh và hai ngưỡng.
+**Đã làm (30/12/2026):** luật tay và model LightGBM đầu tiên, chấm trên cùng một đề thi. Có trang chọn hai ngưỡng theo tiền trong MLflow. Kết quả ở [exam.md](notes/exam.md). Còn lại: bạn chọn hai ngưỡng. Bộ giả lập sẽ trả lời xác minh từ Phase 4, khi có API để hỏi.
 
 ### Phase 3. Kafka, Flink và Feast
 

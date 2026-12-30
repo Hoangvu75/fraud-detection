@@ -177,23 +177,23 @@ model {
       technology 'S3'
       icon aws:simple-storage-service
 
-      lake = bucket 'fraud-lake' {
+      lake = bucket 'S3: fraud-lake' {
         #running
-        description 'fraud-lake: toàn bộ lịch sử, bảng Iceberg và file card_1h.parquet, dùng để train. Hôm nay file card_1h.parquet được chép bằng tay.'
+        description 'Toàn bộ lịch sử, bảng Iceberg và file card_1h.parquet, dùng để train. Hôm nay file card_1h.parquet được chép bằng tay.'
         technology 'S3'
         icon aws:simple-storage-service
       }
 
-      checkpoints = bucket 'fraud-flink' {
+      checkpoints = bucket 'S3: fraud-flink' {
         #running
-        description 'fraud-flink: chỗ Flink lưu trạng thái mỗi 10 giây.'
+        description 'Chỗ Flink lưu trạng thái mỗi 10 giây.'
         technology 'S3'
         icon aws:simple-storage-service
       }
 
-      models = bucket 'fraud-mlflow' {
+      models = bucket 'S3: fraud-mlflow' {
         #running
-        description 'fraud-mlflow: file model.'
+        description 'File model.'
         technology 'S3'
         icon aws:simple-storage-service
       }

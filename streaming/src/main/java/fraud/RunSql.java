@@ -1,7 +1,9 @@
 package fraud;
 
+import java.util.Arrays;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import org.apache.flink.api.common.RuntimeExecutionMode;
 import org.apache.flink.streaming.api.environment.StreamExecutionEnvironment;
 import org.apache.flink.table.api.bridge.java.StreamTableEnvironment;
@@ -13,16 +15,17 @@ public final class RunSql {
   private RunSql() {}
 
   public static void main(String[] args) throws Exception {
-    if (args.length != 2) {
-      throw new IllegalArgumentException("usage: <sql file> <streaming|batch>");
+    if (args.length < 2) {
+      throw new IllegalArgumentException("usage: <streaming|batch> <sql file> [<sql file> ...]");
     }
-    String sqlName = args[0];
-    String mode = args[1];
+    String mode = args[0];
     if (!mode.equals("streaming") && !mode.equals("batch")) {
       throw new IllegalArgumentException("mode must be streaming or batch");
     }
 
-    String text = SqlFile.replace(SqlFile.read(sqlName), System.getenv());
+    String joined =
+        Arrays.stream(args).skip(1).map(SqlFile::read).collect(Collectors.joining("\n"));
+    String text = SqlFile.replace(joined, System.getenv());
 
     StreamExecutionEnvironment environment = StreamExecutionEnvironment.getExecutionEnvironment();
     if (mode.equals("batch")) {

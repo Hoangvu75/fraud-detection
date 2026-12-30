@@ -1,6 +1,8 @@
 import json
+import logging
 import os
 import signal
+import time
 from pathlib import Path
 from types import FrameType
 
@@ -10,6 +12,7 @@ from feast import FeatureStore
 from feast.data_source import PushMode
 
 running = True
+log = logging.getLogger("push")
 
 
 def stop(signum: int, frame: FrameType | None) -> None:
@@ -32,7 +35,13 @@ def rows_from(messages: list[Message]) -> list[dict[str, object]]:
     return rows
 
 
+def last_of_each_card(frame: pd.DataFrame) -> pd.DataFrame:
+    return frame.drop_duplicates("card_id", keep="last")
+
+
 def main() -> None:
+    logging.basicConfig(format="%(asctime)s %(message)s")
+    log.setLevel(logging.INFO)
     signal.signal(signal.SIGTERM, stop)
     store = FeatureStore(repo_path=str(Path(__file__).resolve().parent))
     consumer = Consumer(
@@ -45,16 +54,28 @@ def main() -> None:
         }
     )
     consumer.subscribe(["card_1h"])
+    pushed = 0
+    newest: pd.Timestamp | None = None
+    minute_started = time.monotonic()
     try:
         while running:
             messages = consumer.consume(num_messages=100, timeout=1.0)
             rows = rows_from(messages)
-            if not rows:
-                continue
-            frame = pd.DataFrame(rows)
-            frame["paid_at"] = pd.to_datetime(frame["paid_at"], format="ISO8601")
-            store.push("card_1h", frame, to=PushMode.ONLINE)
-            consumer.commit(asynchronous=False)
+            if rows:
+                frame = pd.DataFrame(rows)
+                frame["paid_at"] = pd.to_datetime(frame["paid_at"], format="ISO8601")
+                frame = last_of_each_card(frame)
+                store.push("card_1h_push", frame, to=PushMode.ONLINE)
+                consumer.commit(asynchronous=False)
+                pushed += len(frame)
+                latest = frame["paid_at"].max()
+                if newest is None or latest > newest:
+                    newest = latest
+            if time.monotonic() - minute_started >= 60:
+                log.info("%s rows pushed, newest %s", pushed, newest)
+                pushed = 0
+                newest = None
+                minute_started = time.monotonic()
     finally:
         consumer.close()
 

@@ -1,15 +1,10 @@
-import os
 import sys
-import warnings
 from datetime import UTC, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-import ibis
 import pandas as pd
 from feast import FeatureStore
-
-warnings.filterwarnings("ignore", category=DeprecationWarning, module="ibis")
 
 
 def show(when: str, payments: float | None, amount: float | None, place: str) -> None:
@@ -35,14 +30,6 @@ def main() -> None:
         ).to_dict()
         show("newest", row["payments_1h"][0], row["amount_1h"][0], "DynamoDB")
         return
-    # Feast 0.69 ignores s3_endpoint_override here, so DuckDB would call the real AWS.
-    host = os.environ["AWS_ENDPOINT_URL"].split("://", 1)[1]
-    ibis.get_backend().raw_sql("INSTALL httpfs; LOAD httpfs")
-    ibis.get_backend().raw_sql(
-        "CREATE SECRET (TYPE s3, "
-        f"KEY_ID '{os.environ['AWS_ACCESS_KEY_ID']}', SECRET '{os.environ['AWS_SECRET_ACCESS_KEY']}', "
-        f"REGION '{os.environ['AWS_REGION']}', ENDPOINT '{host}', URL_STYLE 'path', USE_SSL false)"
-    )
     vn = ZoneInfo("Asia/Ho_Chi_Minh")
     stamps = [
         datetime.strptime(t, "%Y-%m-%d %H:%M").replace(tzinfo=vn).astimezone(UTC)

@@ -7,6 +7,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 export AWS_ENDPOINT_URL=http://localhost:4566
+export PYICEBERG_CATALOG__FRAUD__S3__ENDPOINT=$AWS_ENDPOINT_URL
 export AWS_ACCESS_KEY_ID=test
 export AWS_SECRET_ACCESS_KEY=test
 export AWS_REGION=us-east-1

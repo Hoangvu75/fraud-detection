@@ -3,7 +3,7 @@ name = "features"
 version = "0.0.0"
 requires-python = "==3.12.*"
 dependencies = [
-    "feast[aws,duckdb]==0.69.0",
+    "feast[aws,duckdb,grpcio,iceberg]==0.69.0",
     "confluent-kafka",
 ]
 

@@ -9,6 +9,12 @@ from world import World
 
 WAREHOUSE = "s3://fraud-lake/warehouse"
 
+# Flink commits every five minutes, and each commit writes a metadata file that lists all the others
+KEEP_FEW_METADATA_FILES = {
+    "write.metadata.delete-after-commit.enabled": "true",
+    "write.metadata.previous-versions-max": "20",
+}
+
 
 def endpoint() -> str:
     value = os.environ.get("AWS_ENDPOINT_URL")
@@ -24,6 +30,8 @@ def open_catalog() -> Catalog:
         **{
             "type": "glue",
             "warehouse": WAREHOUSE,
+            # Without a region the library asks the real AWS where the bucket is
+            "client.region": "us-east-1",
             "glue.endpoint": address,
             "s3.endpoint": address,
             # Path-style calls are what the local AWS stand-in accepts.
@@ -59,7 +67,9 @@ def write_table(
     try:
         table = catalog.load_table(identifier)
     except NoSuchTableError:
-        table = catalog.create_table(identifier, schema=arrow.schema)
+        table = catalog.create_table(
+            identifier, schema=arrow.schema, properties=KEEP_FEW_METADATA_FILES
+        )
     table.overwrite(arrow)
 
 

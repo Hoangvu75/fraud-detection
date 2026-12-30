@@ -1,0 +1,27 @@
+from typing import Any
+
+import lightgbm as lgb
+import pandas as pd
+
+FEATURES = ["payments_1h", "amount_1h", "amount"]
+LABEL = "fraud"
+# Chosen on the last ten days of the learning period, never on the exam.
+SETTINGS: dict[str, Any] = {
+    "num_leaves": 15,
+    "min_data_in_leaf": 100,
+    "learning_rate": 0.05,
+    "num_iterations": 100,
+}
+
+
+def learn(payments: pd.DataFrame, settings: dict[str, Any]) -> lgb.Booster:
+    data = lgb.Dataset(payments[FEATURES], payments[LABEL])
+    return lgb.train(
+        {
+            "objective": "binary",
+            "deterministic": True,
+            "verbosity": -1,
+            **settings,
+        },
+        data,
+    )

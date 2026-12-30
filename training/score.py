@@ -21,3 +21,13 @@ def score(fraud: pd.Series, blocked: pd.Series, amount: pd.Series) -> dict[str, 
     if blocked_count:
         result["precision"] = fraud_caught / blocked_count
     return result
+
+
+def limit_for(fraud: pd.Series, points: pd.Series, honest_allowed: float) -> float:
+    honest = ~fraud.astype(bool)
+    if honest_allowed >= float(honest.sum()):
+        return float(points.min()) - 1.0
+    honest_at = honest.astype(int).groupby(points).sum().sort_index(ascending=False)
+    honest_above = honest_at.cumsum() - honest_at
+    allowed = honest_above[honest_above <= honest_allowed]
+    return float(allowed.index.min())

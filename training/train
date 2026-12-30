@@ -3,11 +3,9 @@ import json
 import sys
 from pathlib import Path
 
-import lightgbm as lgb
 import pandas as pd
 
-FEATURES = ["payments_1h", "amount_1h", "amount"]
-LABEL = "fraud"
+from learn import learn
 
 
 def train() -> None:
@@ -15,9 +13,10 @@ def train() -> None:
     if not paths:
         raise FileNotFoundError("no parquet files in /opt/ml/input/data/train")
     table = pd.concat([pd.read_parquet(path) for path in paths], ignore_index=True)
-    settings = json.loads(Path("/opt/ml/input/config/hyperparameters.json").read_text())
-    data = lgb.Dataset(table[FEATURES], table[LABEL])
-    model = lgb.train({"objective": "binary", **settings}, data)
+    sent = json.loads(Path("/opt/ml/input/config/hyperparameters.json").read_text())
+    # SageMaker sends every value as text, and LightGBM needs numbers
+    settings = {name: json.loads(value) for name, value in sent.items()}
+    model = learn(table, settings)
     # AWS makes this folder, Floci does not
     folder = Path("/opt/ml/model")
     folder.mkdir(parents=True, exist_ok=True)

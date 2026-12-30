@@ -4,7 +4,8 @@ Decides within about 0.1 seconds whether a card payment goes through, needs a co
 Kafka, Flink, Feast, Airflow and SageMaker run on one computer, on an emulated AWS ([Floci](https://github.com/floci-io/floci)).
 
 > **Status:** payments flow by themselves: a simulator sends about 10,000 a day, 9 in every 1,000 are fraud, and
-> Flink counts them within seconds. Next is the first model.
+> Flink counts them within seconds. The first model catches 2.6 times as many frauds as the rule "block above
+> 5 million VND", with fewer honest customers blocked. It does not decide on live payments yet.
 > The [plan](docs/PLAN.md) and the [notes](docs/notes/) are in Vietnamese.
 >
 > A learning project. The payments are simulated, so its scores say nothing about real fraud.

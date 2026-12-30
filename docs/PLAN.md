@@ -210,6 +210,7 @@ Chạy cùng bộ Terraform trên LocalStack. Dựng lại phần train bằng S
 | **RAM.** Cluster chứng khoán đã xóa ngày 2026-12-30, nên WSL còn trống khoảng 16 GB. Cả bộ đang chạy dùng khoảng 7 GB, tính cả Airflow và Flink | Còn dư khoảng 9 GB. Mỗi ứng dụng Flink thêm khoảng 1 đến 1,7 GB, nên gom nhiều câu SQL vào một ứng dụng |
 | Flink không ghi thẳng được vào bảng DynamoDB của Feast, vì Feast có định dạng riêng | Đẩy qua Feast (push). Đã chạy được ở Phase 0 |
 | Flink khởi động lại thì đọc Kafka từ đầu, nên mỗi giao dịch bị ghi vào kho hai lần (gặp thật ở Phase 0) | Đã xử lý bằng Flink operator: giết cả hai pod thì job chạy tiếp từ checkpoint, số dòng không đổi. Phase 3 phải thử lại với bảng Iceberg |
+| Topic `card_1h` có hai phần (partition) và Flink ghi không kèm khóa, nên kết quả của cùng một thẻ nằm ở cả hai phần và có thể được đọc sai thứ tự. Đo thật: 2 trên 3.746 thẻ trong Feast giữ số cũ | Phase 3 ghi kèm khóa là mã thẻ, rồi so lại toàn bộ thẻ |
 | Flink SQL không cho trộn cửa sổ 1 giờ và 7 ngày trong một câu khi chạy liên tục | Mỗi độ dài một câu. Nếu quá vướng thì viết phần đó bằng Java, vẫn một code cho hai cách chạy |
 | Floci mới ra đời tháng 2/2026 và đổi nhanh | Ghim phiên bản. Kafka và Kubernetes bên trong là đồ thật, nên nếu cần có thể chạy chúng không qua Floci |
 | Floci cần quyền điều khiển Docker trên máy | Chỉ mở cổng cho máy này, dùng image ghim theo digest |

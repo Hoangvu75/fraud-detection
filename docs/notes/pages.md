@@ -7,8 +7,8 @@
 | Argo CD | http://argocd.localhost | Những gì đang chạy trên EKS | `admin`, lệnh 2 |
 | MLflow | http://mlflow.localhost | Các lần train và model đã đăng ký | Không |
 | Feast | http://feast.localhost | Danh sách feature, và mỗi feature lấy từ đâu | Không |
-| Airflow | http://localhost:8700 | Các DAG và lần chạy | Lệnh 3, tự đăng nhập và mở trang |
-| Flink | http://localhost:8081 | Các job đang chạy | Không, nhưng phải chạy lệnh 4 trước |
+| Airflow | http://airflow.localhost | Các DAG và lần chạy | `admin`, lệnh 3 |
+| Flink | http://flink.localhost | Các job đang chạy | Không |
 
 Chạy trong WSL:
 
@@ -17,10 +17,8 @@ Chạy trong WSL:
 kubectl --kubeconfig ~/.kube/fraud -n dbx get secret login -o jsonpath='{.data.password}' | base64 -d; echo
 # 2. mật khẩu của Argo CD
 kubectl --kubeconfig ~/.kube/fraud -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d; echo
-# 3. Airflow
-~/work/fraud-detection-terraform/floci/airflow.sh
-# 4. Flink, chạy lại mỗi khi khởi động lại máy
-~/work/fraud-detection-terraform/floci/flink.sh
+# 3. mật khẩu của Airflow
+kubectl --kubeconfig ~/.kube/fraud -n airflow get secret login -o jsonpath='{.data.password}' | base64 -d; echo
 ```
 
 ## Trong DBX có gì

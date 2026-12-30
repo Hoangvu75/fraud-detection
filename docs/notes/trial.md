@@ -1,6 +1,6 @@
 # Phase 0: chạy thử từng công cụ
 
-Làm ngày 2026-12-30, trên Floci chạy trong WSL. Dữ liệu là 3.773 giao dịch bịa, nên mọi điểm số ở đây không có ý nghĩa gì về gian lận.
+Làm ngày 2026-12-30, trên Floci chạy trong WSL. Lúc đó Airflow và Flink còn là dịch vụ MWAA và Managed Flink; từ chiều cùng ngày cả hai chạy trên EKS. Dữ liệu là 3.773 giao dịch bịa, nên mọi điểm số ở đây không có ý nghĩa gì về gian lận.
 
 ## Kết quả
 

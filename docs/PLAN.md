@@ -107,8 +107,8 @@ Ba quyết định quan trọng:
 | Repo | Chứa gì | Áp dụng thế nào |
 |---|---|---|
 | [fraud-detection](https://github.com/Hoangvu75/fraud-detection) | Code: giả lập, feature, train, API, DAG | |
-| [fraud-detection-terraform](https://github.com/Hoangvu75/fraud-detection-terraform) | Floci và mọi tài nguyên AWS: S3, Kafka, Airflow, EKS, PostgreSQL | `./floci/up.sh`. GitHub không với tới máy này nên merge không tự apply |
-| [fraud-detection-gitops](https://github.com/Hoangvu75/fraud-detection-gitops) | Những gì chạy trên EKS: Argo CD, gateway, MLflow, sau này là API và Grafana | Argo CD tự đồng bộ |
+| [fraud-detection-terraform](https://github.com/Hoangvu75/fraud-detection-terraform) | Floci và mọi tài nguyên AWS: S3, Kafka, EKS, PostgreSQL, secret | `./floci/up.sh`. GitHub không với tới máy này nên merge không tự apply |
+| [fraud-detection-gitops](https://github.com/Hoangvu75/fraud-detection-gitops) | Những gì chạy trên EKS: Airflow, Flink, MLflow, Feast UI, DBX, Argo CD, gateway, sau này là API và Grafana | Argo CD tự đồng bộ |
 
 ## 5. Floci hay LocalStack
 
@@ -125,9 +125,11 @@ Cột Floci đã chạy thử ở Phase 0. Cột LocalStack theo tài liệu, tr
 | Trang quản lý | Có, http://localhost:4566/_floci/ui | Có |
 | Cần token | Không | Có, và gắn với tài khoản sinh viên của bạn |
 
-**Chọn Floci làm chính**, vì Flink và Airflow là hai thứ bạn muốn học nhất và Floci sát AWS hơn ở cả hai. **LocalStack dùng ở Phase 8**, cho phần Floci không có và để thử xem cùng bộ Terraform có chạy được ở nơi khác không.
+**Chọn Floci làm chính**, vì nó miễn phí và chạy phần mềm thật bên trong. **LocalStack dùng ở Phase 8**, cho phần Floci không có và để thử xem cùng bộ Terraform có chạy được ở nơi khác không.
 
-**Phiên bản:** Flink 2.2 (AWS hỗ trợ, và là bản mới nhất có đủ connector cho Kafka, DynamoDB và Iceberg), Airflow 3.3.1, Python 3.12.
+**Airflow và Flink chạy trên EKS, không dùng MWAA và Managed Flink.** Đổi ngày 2026-12-30 theo ý bạn, sau khi đã thử cả hai cách. DAG và câu SQL viết như nhau, nhưng trên EKS được thêm ba thứ: địa chỉ cố định, Argo CD quản lý, và Flink khởi động lại từ checkpoint. Bản Managed Flink của Floci bỏ qua checkpoint nên đếm trùng.
+
+**Phiên bản:** Flink 2.2 (bản mới nhất có đủ connector cho Kafka và Iceberg), Airflow 3.4.1, Python 3.12.
 
 **Kafka hay Kinesis?** Kafka, qua dịch vụ MSK. Kinesis nhẹ hơn nhưng chỉ có ở AWS, còn Kafka gặp ở khắp nơi.
 
@@ -198,12 +200,11 @@ Chạy cùng bộ Terraform trên LocalStack. Dựng lại phần train bằng S
 
 | Rủi ro | Cách xử lý |
 |---|---|
-| **RAM.** Cluster chứng khoán đã xóa ngày 2026-12-30, nên WSL còn trống khoảng 16 GB. Bộ mới đo được khoảng 4,4 GB | Còn dư nhiều. Mỗi ứng dụng Flink thêm khoảng 1,3 đến 1,7 GB, nên gom nhiều câu SQL vào một ứng dụng |
+| **RAM.** Cluster chứng khoán đã xóa ngày 2026-12-30, nên WSL còn trống khoảng 16 GB. Cả bộ đang chạy dùng khoảng 7 GB, tính cả Airflow và Flink | Còn dư khoảng 9 GB. Mỗi ứng dụng Flink thêm khoảng 1 đến 1,7 GB, nên gom nhiều câu SQL vào một ứng dụng |
 | Flink không ghi thẳng được vào bảng DynamoDB của Feast, vì Feast có định dạng riêng | Đẩy qua Feast (push). Đã chạy được ở Phase 0 |
-| Flink khởi động lại thì đọc Kafka từ đầu, nên mỗi giao dịch bị ghi vào kho hai lần (gặp thật ở Phase 0) | Phase 3: ghi theo mã giao dịch để lần sau đè lên lần trước, và khởi động từ checkpoint |
+| Flink khởi động lại thì đọc Kafka từ đầu, nên mỗi giao dịch bị ghi vào kho hai lần (gặp thật ở Phase 0) | Đã xử lý bằng Flink operator: giết cả hai pod thì job chạy tiếp từ checkpoint, số dòng không đổi. Phase 3 phải thử lại với bảng Iceberg |
 | Flink SQL không cho trộn cửa sổ 1 giờ và 7 ngày trong một câu khi chạy liên tục | Mỗi độ dài một câu. Nếu quá vướng thì viết phần đó bằng Java, vẫn một code cho hai cách chạy |
-| Flink trên Floci nhận file JAR, tài liệu không nhắc tới Python | Một JAR nhỏ chỉ để chạy các file SQL |
-| Floci mới ra đời tháng 2/2026 và đổi nhanh | Ghim phiên bản. Kafka, Flink, Airflow bên trong là đồ thật, nên nếu cần có thể chạy chúng không qua Floci |
+| Floci mới ra đời tháng 2/2026 và đổi nhanh | Ghim phiên bản. Kafka và Kubernetes bên trong là đồ thật, nên nếu cần có thể chạy chúng không qua Floci |
 | Floci cần quyền điều khiển Docker trên máy | Chỉ mở cổng cho máy này, dùng image ghim theo digest |
 
 ## 8. Chưa đưa vào

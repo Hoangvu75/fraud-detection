@@ -11,7 +11,7 @@ RUN pip install --no-cache-dir \
     fastapi==0.170.4 \
     uvicorn==0.58.0
 
-COPY train serve /usr/local/bin/
+COPY train serve learn.py /usr/local/bin/
 RUN chmod +x /usr/local/bin/train /usr/local/bin/serve
 
 # SageMaker writes /opt/ml as root, so this image cannot switch to a non-root user.

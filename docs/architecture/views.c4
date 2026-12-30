@@ -111,10 +111,10 @@ views {
       notes 'Bản thử. SageMaker Training đọc dữ liệu từ fraud-lake, rồi container dừng.'
     }
     aws.training -[planned]-> eks.mlflow 'ghi điểm và model' {
-      notes 'Chưa có. Lần chạy thật đầu tiên ở Phase 2. MLflow hiện mới có điểm của các luật tay.'
+      notes 'Chưa có, Phase 5. Model đầu tiên trong MLflow được train bằng tay từ máy của bạn, bằng cùng một file learn.py.'
     }
     engineer -[planned]-> github 'duyệt pull request' {
-      notes 'Bạn duyệt pull request chọn model. Việc ghi điểm và đưa model ra endpoint chưa có: Phase 2 và Phase 4.'
+      notes 'Bạn duyệt pull request chọn model. Chưa có: đưa model ra endpoint ở Phase 4, tự mở pull request ở Phase 5.'
       color muted
       line dashed
     }

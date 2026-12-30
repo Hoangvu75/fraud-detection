@@ -37,7 +37,7 @@ jobs:
       - working-directory: training
         run: |
           uv sync --frozen
-          uv run --frozen mypy --strict --ignore-missing-imports split.py lake.py score.py rules.py
+          uv run --frozen mypy --strict --ignore-missing-imports split.py lake.py score.py rules.py learn.py exam.py model.py
           uv run --frozen pytest -q
       - run: shellcheck history.sh streaming/build.sh
 
@@ -61,7 +61,7 @@ jobs:
     timeout-minutes: 10
     strategy:
       matrix:
-        folder: [simulator, features]
+        folder: [simulator, features, training]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

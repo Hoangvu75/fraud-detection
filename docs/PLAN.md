@@ -161,6 +161,8 @@ Bắt đầu bằng luật tay như "trên 5 triệu thì chặn", rồi LightGB
 
 **Bạn học:** precision và recall bằng ví dụ, đường cong đánh đổi, tính tiền cho từng ngưỡng, và vì sao "model bắt được" khác "hệ thống ngăn được". **Bạn quyết:** hai ngưỡng.
 
+**Đã làm (30/12/2026):** luật tay và model LightGBM đầu tiên, chấm trên cùng một đề thi. Kết quả ở [exam.md](notes/exam.md). Còn lại: xác minh và hai ngưỡng.
+
 ### Phase 3. Kafka, Flink và Feast
 
 Các feature của Phase 2 giờ được tính liên tục, khai báo trong Feast và để sẵn trong DynamoDB.

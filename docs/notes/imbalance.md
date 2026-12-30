@@ -33,13 +33,7 @@ Chín lần trong 39 phút, không lần nào quá 5 triệu. Nhìn từng dòng
 
 ## Tự xem dữ liệu
 
-```sh
-cd ~/work/fraud-detection
-source ../fraud-detection-terraform/floci/env.sh
-./look.sh
-```
-
-Mở http://localhost:4213, tạo notebook trống và dán:
+Mở http://dbx.localhost, bấm **New Query**, chọn kết nối **S3: Iceberg** rồi dán câu dưới đây. Muốn xem bảng mà không gõ gì thì mở **S3: Iceberg → fraud → Views → payments**.
 
 ```sql
 FROM fraud.payments WHERE card_id = 'c01335' ORDER BY paid_at DESC;

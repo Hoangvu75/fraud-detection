@@ -33,7 +33,7 @@ def trial() -> None:
         name = "trial-" + datetime.now(UTC).strftime("%Y%m%d%H%M%S")
         client.create_training_job(
             TrainingJobName=name,
-            RoleArn="arn:aws:iam::000000000000:role/fraud-trial",
+            RoleArn="arn:aws:iam::000000000000:role/fraud-training",
             AlgorithmSpecification={
                 "TrainingImage": Variable.get("training_image"),
                 "TrainingInputMode": "File",

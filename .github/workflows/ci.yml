@@ -34,7 +34,7 @@ jobs:
           uv sync --frozen
           uv run --frozen mypy --strict .
           uv run --frozen pytest -q
-      - run: shellcheck look.sh streaming/build.sh
+      - run: shellcheck streaming/build.sh
 
   java:
     runs-on: ubuntu-latest

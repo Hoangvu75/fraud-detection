@@ -19,10 +19,12 @@ Kafka, Flink, Feast, Airflow and SageMaker run on one computer, on an emulated A
 ## Start
 
 First the platform and the cluster, with the scripts of the other two repositories. Then, with
-[uv](https://docs.astral.sh/uv/) and [DuckDB](https://duckdb.org/):
+[uv](https://docs.astral.sh/uv/):
 
 ```sh
 source ../fraud-detection-terraform/floci/env.sh
 (cd simulator && uv run python history.py --until 2026-12-31)  # writes the simulated history to the lake
-./look.sh                                                      # shows its tables at http://localhost:4213
 ```
+
+Its tables are at <http://dbx.localhost>, under `S3: Iceberg`. All pages, and how to log in, are in
+[docs/notes/pages.md](docs/notes/pages.md).

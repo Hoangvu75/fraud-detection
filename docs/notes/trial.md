@@ -42,7 +42,4 @@ Hướng xử lý: ghi vào kho theo mã giao dịch, để ghi lần hai chỉ 
 
 ## Mở các trang web
 
-| Trang | Lệnh, chạy trong WSL tại repo fraud-detection-terraform |
-|---|---|
-| Flink, http://localhost:8081 | `./floci/flink.sh` |
-| Airflow, http://localhost:8700 | `./floci/airflow.sh`, tự đăng nhập và mở trang |
+Xem [pages.md](pages.md).

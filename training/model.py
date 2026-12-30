@@ -10,6 +10,7 @@ from learn import FEATURES, SETTINGS, learn
 from rules import RULES
 from score import limit_for, score
 from split import SPLIT, VIETNAM, check
+from thresholds import page
 
 
 def main() -> None:
@@ -48,6 +49,10 @@ def main() -> None:
             }
         )
         mlflow.log_metrics(metrics)
+        mlflow.log_text(
+            page(exam["fraud"], points, exam["amount"], rule_metrics),
+            "thresholds.html",
+        )
         mlflow.lightgbm.log_model(
             booster, name="model", input_example=exam[FEATURES].head()
         )

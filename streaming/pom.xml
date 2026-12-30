@@ -11,19 +11,20 @@
   <properties>
     <maven.compiler.release>17</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <flink.version>2.2.2</flink.version>
   </properties>
 
   <dependencies>
     <dependency>
       <groupId>org.apache.flink</groupId>
       <artifactId>flink-streaming-java</artifactId>
-      <version>2.2.1</version>
+      <version>${flink.version}</version>
       <scope>provided</scope>
     </dependency>
     <dependency>
       <groupId>org.apache.flink</groupId>
       <artifactId>flink-table-api-java-bridge</artifactId>
-      <version>2.2.1</version>
+      <version>${flink.version}</version>
       <scope>provided</scope>
     </dependency>
     <dependency>
@@ -50,11 +51,6 @@
       <groupId>org.apache.hadoop</groupId>
       <artifactId>hadoop-client-runtime</artifactId>
       <version>3.4.3</version>
-    </dependency>
-    <dependency>
-      <groupId>com.amazonaws</groupId>
-      <artifactId>aws-kinesisanalytics-runtime</artifactId>
-      <version>1.2.0</version>
     </dependency>
     <dependency>
       <groupId>org.junit.jupiter</groupId>

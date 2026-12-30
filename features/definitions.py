@@ -2,7 +2,7 @@ import os
 from datetime import timedelta
 
 from feast import Entity, FeatureView, Field, FileSource, PushSource
-from feast.types import Float64, Int64
+from feast.types import Int64
 
 card = Entity(name="card", join_keys=["card_id"])
 
@@ -22,7 +22,7 @@ card_1h = FeatureView(
     online=True,
     schema=[
         Field(name="payments_1h", dtype=Int64),
-        Field(name="amount_1h", dtype=Float64),
+        Field(name="amount_1h", dtype=Int64),
     ],
     source=card_1h_push,
 )

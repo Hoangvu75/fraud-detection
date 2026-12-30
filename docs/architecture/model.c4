@@ -87,7 +87,7 @@ model {
 
     mlflow = service 'MLflow' {
       #running
-      description 'Điểm của mỗi lần train và nơi đăng ký model. Hiện còn trống. Lần chạy thật đầu tiên ở Phase 2.'
+      description 'Điểm của mỗi lần train và nơi đăng ký model. Hiện có điểm của các luật tay, làm mốc cho model đầu tiên.'
       link http://mlflow.localhost
     }
 

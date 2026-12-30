@@ -23,12 +23,18 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
-      - run: uvx ruff@0.17.8 check features training dags
-      - run: uvx ruff@0.17.8 format --check features training dags
+      - run: uvx ruff@0.17.8 check simulator features training dags
+      - run: uvx ruff@0.17.8 format --check simulator features training dags
       - working-directory: features
         run: uv sync --frozen
       - working-directory: features
         run: uv run --frozen --with mypy==2.5.0 mypy --ignore-missing-imports push.py lookup.py definitions.py
+      - working-directory: simulator
+        run: |
+          uv sync --frozen
+          uv run --frozen mypy --strict .
+          uv run --frozen pytest -q
+      - run: shellcheck look.sh streaming/build.sh
 
   java:
     runs-on: ubuntu-latest

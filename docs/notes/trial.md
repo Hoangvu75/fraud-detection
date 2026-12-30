@@ -29,7 +29,7 @@ Mỗi ứng dụng Flink thêm vào tốn thêm khoảng 1,3 đến 1,7 GB. Vì 
 
 ## Những chỗ khác với tài liệu
 
-- **Bản Floci chính thức (2.7.0) không nhận Airflow 3**, dù tài liệu nói có. Bản build hằng đêm ngày 2026-12-27 thì nhận, nên project ghim bản đó.
+- **Bản Floci chính thức (2.7.0) không nhận Airflow 3**, dù tài liệu nói có. Bản build hằng đêm ngày 2026-12-27 thì nhận, nên project ghim bản hằng đêm. Từ chiều cùng ngày là bản 2026-12-29.
 - Flink cần một lớp nhỏ thay cho Hadoop thì mới mở được Iceberg (`NoHadoop.java`).
 - PyArrow không đọc biến `AWS_ENDPOINT_URL`. Nếu không khai địa chỉ Floci cho nó, nó gọi sang AWS thật và bị từ chối.
 - Trên Floci, `/opt/ml/model` và `/opt/ml/output` chưa có sẵn, nên code train tự tạo.
@@ -42,7 +42,7 @@ Hướng xử lý: ghi vào kho theo mã giao dịch, để ghi lần hai chỉ 
 
 ## Mở các trang web
 
-| Trang | Lệnh, chạy trong WSL tại thư mục project |
+| Trang | Lệnh, chạy trong WSL tại repo fraud-detection-terraform |
 |---|---|
 | Flink, http://localhost:8081 | `./floci/flink.sh` |
 | Airflow, http://localhost:8700 | `./floci/airflow.sh`, tự đăng nhập và mở trang |

@@ -1,8 +1,5 @@
 package fraud;
 
-import com.amazonaws.services.kinesisanalytics.runtime.KinesisAnalyticsRuntime;
-import java.util.Map;
-import java.util.Properties;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.apache.flink.api.common.RuntimeExecutionMode;
@@ -16,14 +13,16 @@ public final class RunSql {
   private RunSql() {}
 
   public static void main(String[] args) throws Exception {
-    Properties job = jobProperties();
-    String sqlName = required(job, "sql");
-    String mode = required(job, "mode");
+    if (args.length != 2) {
+      throw new IllegalArgumentException("usage: <sql file> <streaming|batch>");
+    }
+    String sqlName = args[0];
+    String mode = args[1];
     if (!mode.equals("streaming") && !mode.equals("batch")) {
       throw new IllegalArgumentException("mode must be streaming or batch");
     }
 
-    String text = SqlFile.replace(SqlFile.read(sqlName), job);
+    String text = SqlFile.replace(SqlFile.read(sqlName), System.getenv());
 
     StreamExecutionEnvironment environment = StreamExecutionEnvironment.getExecutionEnvironment();
     if (mode.equals("batch")) {
@@ -42,22 +41,5 @@ public final class RunSql {
       }
       tables.executeSql(statement);
     }
-  }
-
-  private static Properties jobProperties() throws Exception {
-    Map<String, Properties> groups = KinesisAnalyticsRuntime.getApplicationProperties();
-    Properties job = groups.get("job");
-    if (job == null) {
-      throw new IllegalArgumentException("missing property group job");
-    }
-    return job;
-  }
-
-  private static String required(Properties job, String name) {
-    String value = job.getProperty(name);
-    if (value == null) {
-      throw new IllegalArgumentException("missing property " + name);
-    }
-    return value;
   }
 }

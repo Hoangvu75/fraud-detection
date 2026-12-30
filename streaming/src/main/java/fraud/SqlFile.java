@@ -7,7 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Properties;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -29,13 +29,13 @@ final class SqlFile {
     }
   }
 
-  static String replace(String text, Properties properties) {
+  static String replace(String text, Map<String, String> values) {
     Set<String> missing = new LinkedHashSet<>();
     Matcher matcher = PLACEHOLDER.matcher(text);
     StringBuilder replaced = new StringBuilder();
     while (matcher.find()) {
       String name = matcher.group(1);
-      String value = properties.getProperty(name);
+      String value = values.get(name);
       if (value == null) {
         missing.add(name);
         matcher.appendReplacement(replaced, Matcher.quoteReplacement(matcher.group()));
@@ -45,7 +45,7 @@ final class SqlFile {
     }
     matcher.appendTail(replaced);
     if (!missing.isEmpty()) {
-      throw new IllegalArgumentException("missing properties: " + String.join(", ", missing));
+      throw new IllegalArgumentException("missing names: " + String.join(", ", missing));
     }
     return replaced.toString();
   }

@@ -6,18 +6,19 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
-import java.util.Properties;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class SqlFileTest {
   @Test
   void missingNameListsEveryName() {
-    Properties properties = new Properties();
-    properties.setProperty("KAFKA", "kafka:9092");
     IllegalArgumentException error =
         assertThrows(
             IllegalArgumentException.class,
-            () -> SqlFile.replace("FROM ${KAFKA} TO ${WAREHOUSE} AT ${AWS} AND ${WAREHOUSE}", properties));
+            () ->
+                SqlFile.replace(
+                    "FROM ${KAFKA} TO ${WAREHOUSE} AT ${AWS} AND ${WAREHOUSE}",
+                    Map.of("KAFKA", "kafka:9092")));
     assertTrue(error.getMessage().contains("WAREHOUSE"));
     assertTrue(error.getMessage().contains("AWS"));
     assertFalse(error.getMessage().contains("KAFKA"));

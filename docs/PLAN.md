@@ -211,6 +211,7 @@ Chạy cùng bộ Terraform trên LocalStack. Dựng lại phần train bằng S
 | Flink không ghi thẳng được vào bảng DynamoDB của Feast, vì Feast có định dạng riêng | Đẩy qua Feast (push). Đã chạy được ở Phase 0 |
 | Flink khởi động lại thì đọc Kafka từ đầu, nên mỗi giao dịch bị ghi vào kho hai lần (gặp thật ở Phase 0) | Đã xử lý bằng Flink operator: giết cả hai pod thì job chạy tiếp từ checkpoint, số dòng không đổi. Phase 3 phải thử lại với bảng Iceberg |
 | Topic `card_1h` có hai phần (partition) và Flink ghi không kèm khóa, nên kết quả của cùng một thẻ nằm ở cả hai phần và có thể được đọc sai thứ tự. Đo thật: 2 trên 3.746 thẻ trong Feast giữ số cũ | Phase 3 ghi kèm khóa là mã thẻ, rồi so lại toàn bộ thẻ |
+| Lúc đọc lịch sử, Feast với DuckDB bỏ qua `s3_endpoint_override` và hỏi thẳng AWS thật (bị từ chối vì key giả) | Tạo secret S3 trỏ về Floci trong DuckDB trước khi gọi. Đã thử, kết quả đúng thời điểm |
 | Flink SQL không cho trộn cửa sổ 1 giờ và 7 ngày trong một câu khi chạy liên tục | Mỗi độ dài một câu. Nếu quá vướng thì viết phần đó bằng Java, vẫn một code cho hai cách chạy |
 | Floci mới ra đời tháng 2/2026 và đổi nhanh | Ghim phiên bản. Kafka và Kubernetes bên trong là đồ thật, nên nếu cần có thể chạy chúng không qua Floci |
 | Floci cần quyền điều khiển Docker trên máy | Chỉ mở cổng cho máy này, dùng image ghim theo digest |

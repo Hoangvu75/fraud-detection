@@ -4,7 +4,13 @@ Bắt đầu ngày 2026-12-30. Phase 0 xong ([kết quả](notes/trial.md)). Đa
 
 ## 1. Bài toán
 
-Khách quẹt thẻ. Trong khoảng 0,1 giây, hệ thống phải trả lời: **cho qua**, **chặn**, hay **đưa người kiểm tra**.
+Khách quẹt thẻ. Trong khoảng 0,1 giây, hệ thống phải trả lời một trong ba:
+
+- **Cho qua.**
+- **Xác minh:** giữ giao dịch lại, khách nhập OTP hoặc bấm xác nhận trong app thì được mua tiếp.
+- **Chặn.**
+
+Xác minh không hoàn hảo. Có khách thật thấy phiền nên bỏ món hàng, và có kẻ gian qua được vì đang cầm điện thoại hoặc lừa được mã OTP. Bộ giả lập phải có cả hai, nếu không số tiền giữ lại được sẽ đẹp hơn thực tế.
 
 Ví dụ: thẻ A thường mua 2 đến 3 lần mỗi ngày, mỗi lần khoảng 200 nghìn. Tối nay thẻ này mua 9 lần trong 10 phút, ở 9 cửa hàng lạ. Từng giao dịch riêng lẻ trông bình thường. Chỉ khi biết "9 lần trong 10 phút" mới thấy lạ, và con số đó phải có ngay lúc giao dịch thứ 9 đến, không đợi tối mới tính.
 
@@ -32,7 +38,7 @@ Tự viết bộ giả lập, vì dữ liệu thẻ thật không ai công bố.
 | Kiến thức MLOps | Mới hay củng cố |
 |---|---|
 | Dữ liệu lệch: cứ 1000 giao dịch chỉ khoảng 9 gian lận, nên đoán "tất cả đều sạch" cũng đúng 99,1% | Mới |
-| Chọn ngưỡng chặn theo tiền, không theo điểm | Mới |
+| Chọn hai ngưỡng, xác minh và chặn, theo tiền chứ không theo điểm | Mới |
 | Feature tính trên dòng dữ liệu, và cách giữ nó giống hệt lúc train | Mới, nối tiếp bài lệch train và serve |
 | Đáp án đến trễ, và đáp án bị che vì ta đã chặn | Mới |
 | Drift thật: khi nào train lại, và đo xem có ích không | Củng cố, lần này kết quả khác |
@@ -151,9 +157,9 @@ Khách, cửa hàng, giao dịch, và ba kiểu gian lận: thẻ bị trộm mu
 
 ### Phase 2. Model đầu tiên, chưa có real-time
 
-Bắt đầu bằng luật tay như "trên 5 triệu thì chặn", rồi LightGBM phải thắng được luật đó. Chia dữ liệu theo thời gian, chừa khoảng trống cho đáp án đến trễ. Chọn ngưỡng theo tiền.
+Bắt đầu bằng luật tay như "trên 5 triệu thì chặn", rồi LightGBM phải thắng được luật đó. Chia dữ liệu theo thời gian, chừa khoảng trống cho đáp án đến trễ. Bộ giả lập có thêm bước xác minh, rồi chọn hai ngưỡng theo tiền: từ điểm nào thì xác minh, từ điểm nào thì chặn.
 
-**Bạn học:** precision và recall bằng ví dụ, đường cong đánh đổi, tính tiền cho từng ngưỡng. **Bạn quyết:** ngưỡng chặn.
+**Bạn học:** precision và recall bằng ví dụ, đường cong đánh đổi, tính tiền cho từng ngưỡng, và vì sao "model bắt được" khác "hệ thống ngăn được". **Bạn quyết:** hai ngưỡng.
 
 ### Phase 3. Kafka, Flink và Feast
 
@@ -185,6 +191,7 @@ Phần hay nhất. Bộ giả lập đổi chiến thuật giữa chừng, model
 **Bạn học:**
 
 - Giao dịch đã chặn thì không ai biết nó có gian lận thật không. Train lại chỉ trên phần được cho qua thì model dần mù đúng chỗ nó từng giỏi.
+- Giao dịch qua được xác minh chưa chắc là của khách thật. Nếu sau đó có khiếu nại thì đáp án theo khiếu nại, không theo OTP.
 - Cách chữa: cố ý cho qua ngẫu nhiên một phần nhỏ giao dịch đáng lẽ bị chặn, để lấy đáp án. Tốn bao nhiêu tiền, đáng không? Ta đo được cả hai.
 - Chạy model mới trong bóng tối, so với model cũ trên cùng giao dịch, rồi mới đổi.
 

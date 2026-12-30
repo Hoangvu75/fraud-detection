@@ -8,6 +8,8 @@ dependencies = [
     "pyarrow==27.0.0",
     "fastapi==0.170.4",
     "uvicorn==0.58.0",
+    "pyiceberg[glue,pyarrow]",
+    "mlflow-skinny==3.19.0",
 ]
 
 [dependency-groups]
@@ -15,10 +17,14 @@ dev = [
     "mypy",
     "pandas-stubs",
     "ruff",
+    "pytest",
 ]
 
 [tool.uv]
 package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
 
 [tool.ruff]
 extend-include = ["train", "serve"]

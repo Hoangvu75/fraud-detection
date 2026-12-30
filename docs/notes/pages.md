@@ -42,6 +42,15 @@ where card_id = 'c01901'
 order by paid_at
 ```
 
+Xem các giao dịch mới nhất đã cất vào S3 (Flink cất mỗi 5 phút):
+
+```sql
+select paid_at, card_id, amount, payments_1h, amount_1h
+from fraud.payments join fraud.card_1h using (payment_id, card_id, paid_at)
+order by paid_at desc
+limit 20
+```
+
 Các kết nối chỉ cho đọc, để không lỡ tay sửa dữ liệu của MLflow hay Feast.
 
 ## Hỏi Feast

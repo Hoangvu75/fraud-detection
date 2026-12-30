@@ -4,7 +4,9 @@ on:
   push:
     branches: [main]
     paths:
+      - simulator/**
       - streaming/**
+      - features/**
       - .github/workflows/image.yml
   workflow_dispatch:
 
@@ -13,18 +15,50 @@ permissions:
   packages: write
 
 jobs:
+  changed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      folders: ${{ steps.changed.outputs.folders }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # the commit before the push
+      - id: changed
+        env:
+          BEFORE: ${{ github.event.before }}
+          SHA: ${{ github.sha }}
+        # By hand there is no commit before, and then every image is built
+        run: |
+          names='simulator|streaming|features'
+          folders=$(tr '|' '\n' <<<"$names")
+          if git cat-file -e "$BEFORE" && git diff --quiet "$BEFORE" "$SHA" -- .github/workflows/image.yml; then
+            folders=$(git diff --name-only "$BEFORE" "$SHA" | cut -d/ -f1 | sort -u | grep -xE "$names" || true)
+          fi
+          echo "folders=$(jq -Rnc '[inputs | select(. != "")]' <<<"$folders")" >> "$GITHUB_OUTPUT"
+
   image:
+    needs: changed
+    # GitHub fails a matrix job when the list is empty.
+    if: needs.changed.outputs.folders != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        folder: ${{ fromJSON(needs.changed.outputs.folders) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: matrix.folder == 'streaming'
         with:
           path: ~/.m2
           key: m2-${{ hashFiles('streaming/pom.xml') }}
-      - run: ./streaming/build.sh
+      - if: matrix.folder == 'streaming'
+        run: ./streaming/build.sh
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
@@ -34,9 +68,13 @@ jobs:
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         id: image
         with:
-          context: streaming
+          context: ${{ matrix.folder }}
           push: true
-          tags: ghcr.io/hoangvu75/fraud-detection-streaming:${{ github.sha }}
+          tags: ghcr.io/hoangvu75/fraud-detection-${{ matrix.folder }}:${{ github.sha }}
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-      - run: echo "ghcr.io/hoangvu75/fraud-detection-streaming:${{ github.sha }}@${{ steps.image.outputs.digest }}" >> "$GITHUB_STEP_SUMMARY"
+      - env:
+          FOLDER: ${{ matrix.folder }}
+          SHA: ${{ github.sha }}
+          DIGEST: ${{ steps.image.outputs.digest }}
+        run: echo "ghcr.io/hoangvu75/fraud-detection-${FOLDER}:${SHA}@${DIGEST}" >> "$GITHUB_STEP_SUMMARY"

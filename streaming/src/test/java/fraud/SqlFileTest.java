@@ -55,7 +55,25 @@ class SqlFileTest {
   }
 
   @Test
-  void readLoadsTheSqlResource() {
-    assertTrue(SqlFile.read("card_1h.sql").contains("card_1h"));
+  void readLoadsTheCountDefinition() {
+    String sql = SqlFile.read("card_1h.sql");
+    assertTrue(sql.contains("CREATE TEMPORARY VIEW card_1h_counts"));
+    assertTrue(sql.contains("RANGE BETWEEN INTERVAL '1' HOUR PRECEDING AND CURRENT ROW"));
+  }
+
+  @Test
+  void joinedLiveFilesKeepTheStatementSetTogether() {
+    String text =
+        SqlFile.read("lake.sql")
+            + "\n"
+            + SqlFile.read("live_in.sql")
+            + "\n"
+            + SqlFile.read("card_1h.sql")
+            + "\n"
+            + SqlFile.read("live_out.sql");
+    List<String> statements = SqlFile.split(text);
+    assertEquals(1, statements.stream().filter(s -> s.startsWith("EXECUTE STATEMENT SET")).count());
+    assertTrue(statements.get(statements.size() - 1).startsWith("EXECUTE STATEMENT SET"));
+    assertTrue(statements.get(statements.size() - 1).contains("INSERT INTO lake.fraud.complaints"));
   }
 }

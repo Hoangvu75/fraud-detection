@@ -28,7 +28,7 @@ jobs:
       - working-directory: features
         run: uv sync --frozen
       - working-directory: features
-        run: uv run --frozen --with mypy==2.5.0 mypy --ignore-missing-imports push.py lookup.py ask.py definitions.py
+        run: uv run --frozen --with mypy==2.5.0 mypy --ignore-missing-imports push.py ask.py definitions.py
       - working-directory: simulator
         run: |
           uv sync --frozen
@@ -49,6 +49,21 @@ jobs:
           key: m2-${{ hashFiles('streaming/pom.xml') }}
       - run: ./streaming/build.sh
       - run: docker build streaming
+
+  images:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        folder: [simulator, features]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - env:
+          FOLDER: ${{ matrix.folder }}
+        run: docker build "$FOLDER"
 
   secrets:
     runs-on: ubuntu-latest

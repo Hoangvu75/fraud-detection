@@ -1,4 +1,5 @@
 import argparse
+from dataclasses import replace
 from datetime import date, datetime, time
 
 from lake import write_world
@@ -13,20 +14,22 @@ def main() -> None:
     until = date.fromisoformat(args.until)
     settings = Settings()
     now = datetime.combine(until, time.min, tzinfo=vietnam(settings))
-    world = known_at(make_world(settings), now)
-    write_world(world)
+    script = make_world(settings)
+    known = known_at(script, now)
+    # Live payments need their true answer too, so the truth is ahead of the payments: join the two
+    write_world(replace(known, truth=script.truth))
 
-    payments = len(world.payments)
-    frauds = len(world.truth)
+    payments = len(known.payments)
+    frauds = len(known.truth)
     share = frauds / payments if payments else 0.0
-    arrived = set(world.complaints["payment_id"])
-    waiting = int((~world.truth["payment_id"].isin(arrived)).sum())
+    arrived = set(known.complaints["payment_id"])
+    waiting = int((~known.truth["payment_id"].isin(arrived)).sum())
     print(f"payments: {payments}")
     print(f"frauds: {frauds}")
     print(f"share: {share:.6f}")
-    for kind, count in world.truth["kind"].value_counts().sort_index().items():
+    for kind, count in known.truth["kind"].value_counts().sort_index().items():
         print(f"{kind}: {int(count)}")
-    print(f"complaints: {len(world.complaints)}")
+    print(f"complaints: {len(known.complaints)}")
     print(f"unreported frauds: {waiting}")
 
 

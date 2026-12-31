@@ -161,7 +161,7 @@ Bắt đầu bằng luật tay như "trên 5 triệu thì chặn", rồi LightGB
 
 **Bạn học:** precision và recall bằng ví dụ, đường cong đánh đổi, tính tiền cho từng ngưỡng, và vì sao "model bắt được" khác "hệ thống ngăn được". **Bạn quyết:** hai ngưỡng.
 
-**Đã làm (30/12/2026):** luật tay và model LightGBM đầu tiên, chấm trên cùng một đề thi. Có trang chọn hai ngưỡng theo tiền trong MLflow. Kết quả ở [exam.md](notes/exam.md). Còn lại: bạn chọn hai ngưỡng. Bộ giả lập sẽ trả lời xác minh từ Phase 4, khi có API để hỏi.
+**Đã làm (30/12/2026):** luật tay và model LightGBM đầu tiên, chấm trên cùng một đề thi. Có trang chọn hai ngưỡng theo tiền trong MLflow. Kết quả ở [exam.md](notes/exam.md). Bạn đã chọn mức rẻ nhất: hỏi trên 0,0198, chặn trên 0,2676 (31/12/2026). Bộ giả lập sẽ trả lời xác minh từ Phase 4, khi có API để hỏi.
 
 ### Phase 3. Kafka, Flink và Feast
 
@@ -173,6 +173,8 @@ Các feature của Phase 2 giờ được tính liên tục, khai báo trong Fea
 
 - Thẻ A mua 9 lần rồi im 2 tiếng. Con số "9 lần trong 1 giờ" vẫn nằm trong kho, vì không có sự kiện mới nào để cập nhật nó.
 - Lúc train, giao dịch hiện tại đã nằm trong phép đếm. Lúc phục vụ thì chưa.
+
+Đã đo ngày 31/12/2026: để nguyên hai bẫy này thì thiệt hại tăng từ 1.051 lên 4.479 triệu, xem [skew.md](notes/skew.md).
 
 **Xong khi:** feature lúc phục vụ và lúc train khớp nhau trên mọi giao dịch, hoặc giải thích được từng chỗ lệch.
 

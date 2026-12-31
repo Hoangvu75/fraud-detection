@@ -63,6 +63,8 @@ Với bốn số đó, tổng thiệt hại của tháng 11:
 | Model chỉ biết chặn, trên 0,0912 | 1.860 triệu | 2.415 | 0 |
 | Model có xác minh: hỏi trên 0,0198, chặn trên 0,2676 | 1.051 triệu | 623 | 14.786 |
 
+**Đã chọn ngày 31/12/2026: mức rẻ nhất**, tức hỏi trên 0,0198 và chặn trên 0,2676. Hai con số này chỉ đúng với model này. Model khác cho điểm khác, nên phải tính lại theo cùng nguyên tắc.
+
 Trang kéo thử hai ngưỡng nằm cạnh model trong MLflow: mở lần chạy, tab **Artifacts**, file `thresholds.html`. Đổi giả định thì mức rẻ nhất cũng đổi. Chặn nhầm một khách mà mất 500.000 đồng thì ngưỡng chặn lên 0,6176.
 
 Hai ngưỡng được chọn trên chính đề thi. Để thử xem có phải ăn may không, tôi chọn lại chúng bằng một model học đến 22/09 và mười ngày sau đó, rồi đem áp vào tháng 11: thiệt hại 1.088 triệu, chỉ hơn mức rẻ nhất 3,5%.

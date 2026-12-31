@@ -147,16 +147,16 @@ th:first-child, td:first-child { text-align: left; }
 <h2>Bốn giả định</h2>
 <div class="assumptions">
   <label for="honest-blocked">Chặn nhầm một khách (đồng)
-    <input id="honest-blocked" type="number" min="0" step="any" value="200000">
+    <input id="honest-blocked" type="number" min="0" step="any">
   </label>
   <label for="honest-asked">Hỏi một khách thật (đồng)
-    <input id="honest-asked" type="number" min="0" step="any" value="5000">
+    <input id="honest-asked" type="number" min="0" step="any">
   </label>
   <label for="gives-up">Khách thật bỏ ngang khi bị hỏi (%)
-    <input id="gives-up" type="number" min="0" max="100" step="any" value="5">
+    <input id="gives-up" type="number" min="0" max="100" step="any">
   </label>
   <label for="thief-passes">Kẻ gian vượt được xác minh (%)
-    <input id="thief-passes" type="number" min="0" max="100" step="any" value="10">
+    <input id="thief-passes" type="number" min="0" max="100" step="any">
   </label>
 </div>
 <p class="note">Bốn số này là giả định, không đo từ dữ liệu. Đổi chúng thì mức rẻ nhất cũng đổi.</p>
@@ -164,7 +164,12 @@ th:first-child, td:first-child { text-align: left; }
 <script>
 const data = __DATA__;
 const H = data.honest, F = data.fraud_above, M = data.fraud_million, L = data.levels;
-const last = {honestBlocked: 200000, honestAsked: 5000, givesUp: 5, thiefPasses: 10};
+const last = {
+  honestBlocked: data.costs.honest_blocked,
+  honestAsked: data.costs.honest_asked,
+  givesUp: data.costs.gives_up * 100,
+  thiefPasses: data.costs.thief_passes * 100,
+};
 let ask = 0, block = 0;
 
 function vn(n, digits) {
@@ -388,6 +393,7 @@ document.getElementById("best").addEventListener("click", () => {
   input.addEventListener("input", () => { read(id, keys[i], max); render(); });
   input.addEventListener("blur", restore);
 });
+restore();
 setSliders();
 render();
 </script>

@@ -65,21 +65,11 @@ class Lake:
             window,
             ("payment_id", "card_id", "shop_id", "amount", "paid_at"),
         )
-        counts = self._rows(
-            "fraud.card_1h", window, ("payment_id", "payments_1h", "amount_1h")
-        )
-        joined = payments.merge(counts, on="payment_id", how="left")
-        if (
-            not counts["payment_id"].is_unique
-            or len(joined) != len(payments)
-            or bool(joined["payments_1h"].isna().any())
-        ):
-            raise ValueError("every payment must have exactly one count")
         # Never read simulator.truth: a bank has no such table.
         complaints = self._rows(
             "fraud.complaints",
             f"reported_at < '{as_of.isoformat()}'",
             ("payment_id",),
         )
-        joined["fraud"] = joined["payment_id"].isin(complaints["payment_id"])
-        return joined
+        payments["fraud"] = payments["payment_id"].isin(complaints["payment_id"])
+        return payments

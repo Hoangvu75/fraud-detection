@@ -448,7 +448,7 @@ iceberg = [
 [[package]]
 name = "features"
 version = "0.0.0"
-source = { virtual = "." }
+source = { editable = "." }
 dependencies = [
     { name = "confluent-kafka" },
     { name = "feast", extra = ["aws", "duckdb", "grpcio", "iceberg"] },

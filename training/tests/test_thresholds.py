@@ -1,6 +1,7 @@
+import numpy as np
 import pandas as pd
 
-from thresholds import MARKER, data, page
+from thresholds import MARKER, Costs, Data, cheapest, data, page
 
 
 def test_counts_strictly_above_each_level() -> None:
@@ -41,3 +42,47 @@ def test_marker_is_gone_from_the_page() -> None:
     )
     assert MARKER not in html
     assert '"payments": 2' in html
+    assert '"honest_blocked": 200000' in html
+
+
+def slow_cheapest(table: Data, costs: Costs) -> tuple[float, float, float]:
+    levels = table["levels"]
+    honest = table["honest"]
+    stolen = table["fraud_million"]
+    best = float("inf")
+    ask_level = 0.0
+    block_level = 0.0
+    blocked_money = costs.honest_blocked / 1_000_000
+    asked_money = costs.honest_asked / 1_000_000
+    for ask in range(len(levels)):
+        for block in range(ask, len(levels)):
+            asked = honest[ask] - honest[block]
+            loss = (
+                stolen[0]
+                - stolen[ask]
+                + costs.thief_passes * (stolen[ask] - stolen[block])
+                + asked_money * asked
+                + costs.gives_up * blocked_money * asked
+                + blocked_money * honest[block]
+            )
+            if loss < best:
+                best = loss
+                ask_level = float(levels[ask])
+                block_level = float(levels[block])
+    return ask_level, block_level, best
+
+
+def test_cheapest_matches_a_slow_loop() -> None:
+    rng = np.random.default_rng(7)
+    n = 40
+    fraud = pd.Series(rng.random(n) < 0.2)
+    points = pd.Series(rng.random(n))
+    amount = pd.Series(rng.integers(50_000, 2_000_000, size=n))
+    table = data(
+        fraud,
+        points,
+        amount,
+        {"honest_blocked": 3.0, "money_missed_million": 1.5},
+    )
+    costs = Costs()
+    assert cheapest(table, costs) == slow_cheapest(table, costs)

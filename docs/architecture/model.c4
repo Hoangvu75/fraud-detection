@@ -87,7 +87,7 @@ model {
 
     mlflow = service 'MLflow' {
       #running
-      description 'Điểm của mỗi lần train và nơi đăng ký model. Hiện có điểm của bốn luật tay và model LightGBM đầu tiên, train bằng tay từ máy của bạn, kèm trang chọn hai ngưỡng.'
+      description 'Điểm của mỗi lần train và nơi đăng ký model. Hiện có điểm của bốn luật tay, hai lần train bằng tay từ máy của bạn, trang chọn hai ngưỡng, và model fraud bản 1 đã đăng ký.'
       link http://mlflow.localhost
     }
 

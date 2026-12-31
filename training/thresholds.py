@@ -1,4 +1,5 @@
 import json
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import TypedDict
 
@@ -6,6 +7,14 @@ import numpy as np
 import pandas as pd
 
 MARKER = "__DATA__"
+
+
+@dataclass(frozen=True)
+class Costs:
+    honest_blocked: int = 200_000
+    honest_asked: int = 5_000
+    gives_up: float = 0.05
+    thief_passes: float = 0.10
 
 
 class Data(TypedDict):
@@ -18,6 +27,7 @@ class Data(TypedDict):
     fraud_money: float
     honest_blocked: float
     money_missed_million: float
+    costs: dict[str, float]
 
 
 def levels() -> list[float]:
@@ -60,7 +70,28 @@ def data(
         "fraud_money": float(money[stolen].sum()) / 1_000_000,
         "honest_blocked": rule["honest_blocked"],
         "money_missed_million": rule["money_missed_million"],
+        "costs": asdict(Costs()),
     }
+
+
+def cheapest(data: Data, costs: Costs) -> tuple[float, float, float]:
+    levels = np.asarray(data["levels"], dtype=float)
+    honest = np.asarray(data["honest"], dtype=float)
+    stolen = np.asarray(data["fraud_million"], dtype=float)
+    ask_at, block_at = np.triu_indices(len(levels))
+    asked = honest[ask_at] - honest[block_at]
+    blocked_money = costs.honest_blocked / 1_000_000
+    asked_money = costs.honest_asked / 1_000_000
+    loss = (
+        stolen[0]
+        - stolen[ask_at]
+        + costs.thief_passes * (stolen[ask_at] - stolen[block_at])
+        + asked_money * asked
+        + costs.gives_up * blocked_money * asked
+        + blocked_money * honest[block_at]
+    )
+    best = int(np.argmin(loss))
+    return float(levels[ask_at[best]]), float(levels[block_at[best]]), float(loss[best])
 
 
 def page(

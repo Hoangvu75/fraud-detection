@@ -6,3 +6,4 @@ target/
 data/
 .tmp/
 dependency-reduced-pom.xml
+*.egg-info/

@@ -6,7 +6,7 @@ RUN apt-get update \
 
 RUN pip install --no-cache-dir \
     lightgbm==4.7.0 \
-    pandas==3.1.2 \
+    pandas==2.3.3 \
     pyarrow==27.0.0 \
     fastapi==0.170.4 \
     uvicorn==0.58.0

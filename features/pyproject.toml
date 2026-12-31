@@ -14,5 +14,9 @@ dev = [
     "ruff",
 ]
 
-[tool.uv]
-package = false
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+py-modules = ["card_now", "definitions"]

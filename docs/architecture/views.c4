@@ -111,7 +111,7 @@ views {
       notes 'Bản thử. SageMaker Training đọc dữ liệu từ fraud-lake, rồi container dừng.'
     }
     aws.training -[planned]-> eks.mlflow 'ghi điểm và model' {
-      notes 'Chưa có, Phase 5. Model đầu tiên trong MLflow được train bằng tay từ máy của bạn, bằng cùng một file learn.py.'
+      notes 'Chưa có, Phase 5. Model fraud bản 1 trong MLflow được train bằng tay từ máy của bạn, bằng cùng một file learn.py. Số để học lấy qua Feast từ S3.'
     }
     engineer -[planned]-> github 'duyệt pull request' {
       notes 'Bạn duyệt pull request chọn model. Chưa có: đưa model ra endpoint ở Phase 4, tự mở pull request ở Phase 5.'

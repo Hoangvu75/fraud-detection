@@ -174,7 +174,7 @@ Các feature của Phase 2 giờ được tính liên tục, khai báo trong Fea
 - Thẻ A mua 9 lần rồi im 2 tiếng. Con số "9 lần trong 1 giờ" vẫn nằm trong kho, vì không có sự kiện mới nào để cập nhật nó.
 - Lúc train, giao dịch hiện tại đã nằm trong phép đếm. Lúc phục vụ thì chưa.
 
-Đã đo ngày 31/12/2026: để nguyên hai bẫy này thì thiệt hại tăng từ 1.051 lên 4.479 triệu, xem [skew.md](notes/skew.md).
+Đã đo ngày 31/12/2026: để nguyên hai bẫy này thì thiệt hại tăng từ 1.051 lên 4.479 triệu. Đã chữa cùng ngày: một công thức dùng cho cả lúc học và lúc trả lời, model học lại còn 1.071 triệu, xem [skew.md](notes/skew.md).
 
 **Xong khi:** feature lúc phục vụ và lúc train khớp nhau trên mọi giao dịch, hoặc giải thích được từng chỗ lệch.
 

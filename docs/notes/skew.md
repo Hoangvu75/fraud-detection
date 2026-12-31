@@ -18,10 +18,29 @@ Cùng model, cùng hai ngưỡng 0,0198 và 0,2676:
 | Đúng như lúc học | 1.051 triệu |
 | Số có sẵn trong DynamoDB, dùng nguyên | 4.479 triệu |
 | Bỏ số cũ hơn 1 giờ, rồi cộng giao dịch đang xét | 1.116 triệu |
-| Như dòng trên, và model học lại bằng đúng cách tính đó, ngưỡng rẻ nhất tính lại | 1.079 triệu |
+| Như dòng trên, và model học lại bằng đúng cách tính đó, ngưỡng rẻ nhất tính lại | **1.071 triệu** |
 
 Không có lỗi nào hiện ra: API vẫn chạy, model vẫn cho điểm, chỉ là điểm sai.
 
-Phần còn chênh 28 triệu là vì số trong DynamoDB được đếm ở lần quẹt trước, nên có thể còn tính cả những lần đã quá 1 giờ. Muốn đúng tuyệt đối thì phải cất từng giao dịch của giờ vừa qua, chưa đáng làm.
+Phần còn chênh 20 triệu là vì số trong DynamoDB được đếm ở lần quẹt trước, nên có thể còn tính cả những lần đã quá 1 giờ. Muốn đúng tuyệt đối thì phải cất từng giao dịch của giờ vừa qua, chưa đáng làm.
 
 Phép đo giả sử số mới có trong DynamoDB sau 10 giây (đo thật: trung vị 8,9 giây).
+
+## Cách chữa: một công thức, dùng ở cả hai nơi
+
+Công thức nằm trong `features/card_now.py`, hàm `with_this_payment`:
+
+- số trong kho đã quá 1 giờ, hoặc thẻ chưa từng quẹt: coi như 0
+- `payments_now` = số lần trong kho + 1
+- `amount_now` = tổng tiền trong kho + số tiền lần này
+- `amount` = số tiền lần này
+
+Hai lối vào, cùng một công thức:
+
+| | Lúc học: `for_learning` | Lúc trả lời: `for_answer` |
+|---|---|---|
+| Đọc từ | S3, qua Feast | DynamoDB, qua Feast |
+| Nhìn vào lúc nào | 10 giây trước mỗi giao dịch cũ | Ngay bây giờ |
+| Ai bỏ số quá 1 giờ | Feast tự bỏ | Code tự bỏ, vì Feast vẫn trả số hết hạn và chỉ đổi nhãn |
+
+Đã thử ngày 31/12/2026: hỏi cùng lúc cả hai lối cho 696 thẻ, trong đó 394 thẻ vừa quẹt trong 80 phút. Chỉ 1 thẻ khác nhau, vì nó vừa quẹt xong và S3 chưa kịp ghi (5 phút ghi một lần). Đọc từ DynamoDB mất 4,5 ms (trung vị).

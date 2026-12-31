@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pandas as pd
-from card_now import STORE_DELAY, for_answer, for_learning, with_this_payment
+from card_now import STORE_DELAY, for_learning, look_up, numbers, with_this_payment
 from definitions import card_1h
 
 from learn import FEATURES
@@ -95,7 +95,7 @@ def test_learning_matches_payment_id_not_row_order() -> None:
     assert result["amount"].tolist() == [80_000, 20_000]
 
 
-def test_answer_keeps_a_fresh_count() -> None:
+def test_look_up_keeps_a_fresh_count() -> None:
     paid_at = datetime(2026, 11, 1, 12, 0, tzinfo=UTC)
     seen = paid_at - STORE_DELAY - timedelta(minutes=10)
     store = OnlineStore(
@@ -106,14 +106,19 @@ def test_answer_keeps_a_fresh_count() -> None:
             "amount_1h__ts": [int(seen.timestamp())],
         }
     )
-    result = for_answer(store, "c1", 40_000, paid_at)  # type: ignore[arg-type]
+    found = look_up(store, "c1", paid_at)
+    assert found.payments_1h == 2
+    assert found.amount_1h == 300_000
+    assert found.counted_at == seen
+    assert found.expired is False
+    result = numbers(found, 40_000)
     assert len(result) == 1
     assert result.loc[0, "payments_now"] == 3
     assert result.loc[0, "amount_now"] == 340_000
     assert result.loc[0, "amount"] == 40_000
 
 
-def test_answer_drops_a_count_older_than_an_hour() -> None:
+def test_look_up_marks_a_count_older_than_an_hour() -> None:
     paid_at = datetime(2026, 11, 1, 12, 0, tzinfo=UTC)
     seen = paid_at - STORE_DELAY - card_1h.ttl - timedelta(seconds=1)
     store = OnlineStore(
@@ -124,12 +129,16 @@ def test_answer_drops_a_count_older_than_an_hour() -> None:
             "amount_1h__ts": [int(seen.timestamp())],
         }
     )
-    result = for_answer(store, "c1", 40_000, paid_at)  # type: ignore[arg-type]
+    found = look_up(store, "c1", paid_at)
+    assert found.payments_1h == 9
+    assert found.amount_1h == 900_000
+    assert found.expired is True
+    result = numbers(found, 40_000)
     assert result.loc[0, "payments_now"] == 1
     assert result.loc[0, "amount_now"] == 40_000
 
 
-def test_answer_unknown_card() -> None:
+def test_look_up_unknown_card() -> None:
     paid_at = datetime(2026, 11, 1, 12, 0, tzinfo=UTC)
     store = OnlineStore(
         {
@@ -139,7 +148,12 @@ def test_answer_unknown_card() -> None:
             "amount_1h__ts": [None],
         }
     )
-    result = for_answer(store, "nobody", 40_000, paid_at)  # type: ignore[arg-type]
+    found = look_up(store, "nobody", paid_at)
+    assert found.payments_1h is None
+    assert found.amount_1h is None
+    assert found.counted_at is None
+    assert found.expired is False
+    result = numbers(found, 40_000)
     assert result.loc[0, "payments_now"] == 1
     assert result.loc[0, "amount_now"] == 40_000
     assert result.loc[0, "amount"] == 40_000

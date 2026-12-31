@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quẹt thử một thẻ</title>
+  <style>
+    :root {
+      --surface: #ffffff;
+      --text: #191919;
+      --second: #666666;
+      --accent: #257de0;
+      --line: #e6e6e6;
+      --good: #0aac23;
+      --warning: #fbb315;
+      --critical: #dc3c3d;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --surface: #191919;
+        --text: #efefef;
+        --second: #9c9c9c;
+        --accent: #338ced;
+        --line: #333333;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--surface);
+      color: var(--text);
+      font: 16px/1.45 system-ui, sans-serif;
+    }
+    main {
+      width: min(100%, 1200px);
+      min-width: 360px;
+      margin: 0 auto;
+      padding: 24px 16px 48px;
+    }
+    h1 { font-size: 1.6rem; margin: 0 0 8px; }
+    p.lead, .hint { color: var(--second); }
+    form, .examples, ol { margin: 16px 0; }
+    label { display: block; margin: 12px 0 4px; }
+    input[type="text"], input[type="number"] {
+      width: 100%;
+      max-width: 28rem;
+      padding: 8px 10px;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--text);
+      font: inherit;
+    }
+    button {
+      margin: 8px 8px 0 0;
+      padding: 8px 14px;
+      border: 1px solid var(--accent);
+      background: var(--surface);
+      color: var(--text);
+      font: inherit;
+      cursor: pointer;
+    }
+    button[type="submit"] { background: var(--accent); color: var(--surface); }
+    button:focus, input:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+    #answer { margin-top: 24px; }
+    #words { font-size: 2rem; margin: 0; }
+    #words .icon { margin-right: 8px; }
+    #words.pass .icon { color: var(--good); }
+    #words.ask .icon { color: var(--warning); }
+    #words.block .icon { color: var(--critical); }
+    #error { color: var(--text); }
+    ol { padding-left: 1.3rem; }
+    li { margin: 10px 0; }
+    .scale {
+      position: relative;
+      display: flex;
+      height: 28px;
+      margin: 28px 0 8px;
+      border: 1px solid var(--line);
+    }
+    .scale span {
+      flex: 1;
+      text-align: center;
+      font-size: 0.85rem;
+      line-height: 28px;
+      border-right: 1px solid var(--line);
+    }
+    .scale span:last-child { border-right: 0; }
+    .limit {
+      position: absolute;
+      top: -1.3rem;
+      transform: translateX(-50%);
+      color: var(--second);
+      font-size: 0.8rem;
+    }
+    .marker {
+      position: absolute;
+      top: -6px;
+      width: 0;
+      height: 0;
+      border-left: 7px solid transparent;
+      border-right: 7px solid transparent;
+      border-top: 10px solid var(--text);
+      transform: translateX(-50%);
+    }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Quẹt thử một thẻ</h1>
+    <p class="lead">Một lần quẹt đi qua năm bước. Trang này cho xem từng bước với đúng số của câu trả lời.</p>
+    <form id="form">
+      <div id="card-fields">
+        <label for="card">Số thẻ</label>
+        <input id="card" name="card" type="text" maxlength="40" value="c01901" autocomplete="off">
+      </div>
+      <div id="own-fields" class="hidden">
+        <label for="payments">Sổ đang ghi mấy lần trong 1 giờ</label>
+        <input id="payments" name="payments" type="number" min="0" max="1000" value="4">
+        <label for="spent">Tổng tiền trong 1 giờ (đồng)</label>
+        <input id="spent" name="spent" type="number" min="0" value="4048000">
+      </div>
+      <label for="amount">Số tiền (đồng)</label>
+      <input id="amount" name="amount" type="number" min="1" max="10000000000" value="60000">
+      <label>
+        <input id="own" name="own" type="checkbox">
+        Tự điền sổ thay vì đọc sổ thật
+      </label>
+      <button type="submit">Quẹt</button>
+    </form>
+    <div class="examples">
+      <button type="button" id="coffee">Ly cà phê của c01901</button>
+      <button type="button" id="fifth">Kẻ trộm quẹt lần thứ 5</button>
+      <button type="button" id="eighth">Kẻ trộm quẹt lần thứ 8</button>
+    </div>
+    <section id="answer" aria-live="polite">
+      <p id="words"></p>
+      <p id="error"></p>
+      <ol id="steps" class="hidden">
+        <li><strong>Mở sổ:</strong> <span id="step1"></span></li>
+        <li><strong>Số có quá 1 giờ không?</strong> <span id="step2"></span></li>
+        <li><strong>Cộng lần quẹt này:</strong> <span id="step3"></span></li>
+        <li><strong>Model cho điểm:</strong> <span id="step4"></span></li>
+        <li><strong>So với quy định:</strong> <span id="step5"></span>
+          <div id="scale" class="scale hidden" role="img" aria-label="Thang điểm từ 0 đến 1">
+            <span>Cho qua</span><span>Hỏi</span><span>Chặn</span>
+            <span class="limit" id="ask-limit" style="left:33.33%"></span>
+            <span class="limit" id="block-limit" style="left:66.66%"></span>
+            <i class="marker" id="marker"></i>
+          </div>
+        </li>
+      </ol>
+    </section>
+  </main>
+  <script>
+    const form = document.getElementById("form");
+    const own = document.getElementById("own");
+    const words = {pass: ["✓", "Cho qua"], ask: ["?", "Hỏi chủ thẻ"], block: ["✕", "Chặn"]};
+
+    function money(value) {
+      return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+    }
+    function pointText(value) {
+      return value.toFixed(4).replace(".", ",");
+    }
+    function limitText(value) {
+      return String(value).replace(".", ",");
+    }
+    function when(iso) {
+      const parts = new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Asia/Ho_Chi_Minh",
+        hour: "2-digit", minute: "2-digit", second: "2-digit",
+        day: "2-digit", month: "2-digit", hour12: false
+      }).formatToParts(new Date(iso));
+      const get = (type) => parts.find((part) => part.type === type).value;
+      return get("hour") + ":" + get("minute") + ":" + get("second") + " " + get("day") + "/" + get("month");
+    }
+    function swap() {
+      document.getElementById("card-fields").classList.toggle("hidden", own.checked);
+      document.getElementById("own-fields").classList.toggle("hidden", !own.checked);
+    }
+    own.addEventListener("change", swap);
+
+    function showError(text) {
+      document.getElementById("words").textContent = "";
+      document.getElementById("words").className = "";
+      document.getElementById("error").textContent = text;
+      document.getElementById("steps").classList.add("hidden");
+      document.getElementById("scale").classList.add("hidden");
+    }
+
+    function markerAt(points, ask, block) {
+      let zone = 0;
+      let within = ask > 0 ? points / ask : 0;
+      if (points > block) {
+        zone = 2;
+        within = (1 - block) > 0 ? (points - block) / (1 - block) : 1;
+      } else if (points > ask) {
+        zone = 1;
+        within = (block - ask) > 0 ? (points - ask) / (block - ask) : 0;
+      }
+      within = Math.min(1, Math.max(0, within));
+      return ((zone + within) / 3) * 100;
+    }
+
+    function show(data) {
+      document.getElementById("error").textContent = "";
+      const pair = words[data.answer];
+      const heading = document.getElementById("words");
+      heading.className = data.answer;
+      heading.innerHTML = "";
+      const icon = document.createElement("span");
+      icon.className = "icon";
+      icon.setAttribute("aria-hidden", "true");
+      icon.textContent = pair[0];
+      heading.append(icon, document.createTextNode(pair[1]));
+      const timing = document.createElement("span");
+      timing.className = "hint";
+      timing.textContent = " · mất " + data.milliseconds.total + " ms";
+      heading.append(timing);
+
+      const stored = data.stored;
+      if (!stored) {
+        document.getElementById("step1").textContent = "Không mở được sổ";
+        document.getElementById("step2").textContent = "Không có số để xét";
+        document.getElementById("step3").textContent = "Chưa cộng được";
+      } else if (stored.payments_1h === null) {
+        document.getElementById("step1").textContent = "Thẻ này chưa có trong sổ";
+        document.getElementById("step2").textContent = stored.expired ? "Đã quá 1 giờ, coi như 0" : "Còn mới, giữ lại";
+        document.getElementById("step3").textContent = data.numbers.payments_now + " lần, tổng " + money(data.numbers.amount_now) + " đồng";
+      } else {
+        let line = "Sổ ghi " + stored.payments_1h + " lần, " + money(stored.amount_1h) + " đồng";
+        if (stored.counted_at) line += ", lúc " + when(stored.counted_at);
+        document.getElementById("step1").textContent = line;
+        document.getElementById("step2").textContent = stored.expired ? "Đã quá 1 giờ, coi như 0" : "Còn mới, giữ lại";
+        document.getElementById("step3").textContent = data.numbers.payments_now + " lần, tổng " + money(data.numbers.amount_now) + " đồng";
+      }
+
+      const scale = document.getElementById("scale");
+      if (data.decided_by === "rule") {
+        document.getElementById("step4").textContent = "Model không trả lời kịp";
+        document.getElementById("step5").textContent = "Dùng luật tay: hỏi khi trên " + money(data.rule.amount) + " đồng hoặc từ " + data.rule.payments + " lần trong 1 giờ";
+        scale.classList.add("hidden");
+      } else {
+        const pct = Math.round(data.points * 100);
+        document.getElementById("step4").textContent = pointText(data.points) + ", tức " + (pct < 1 ? "chưa tới 1" : "khoảng " + pct) + "% là gian lận";
+        document.getElementById("step5").textContent = "";
+        document.getElementById("ask-limit").textContent = limitText(data.limits.ask_above);
+        document.getElementById("block-limit").textContent = limitText(data.limits.block_above);
+        document.getElementById("marker").style.left = markerAt(data.points, data.limits.ask_above, data.limits.block_above) + "%";
+        scale.classList.remove("hidden");
+      }
+      document.getElementById("steps").classList.remove("hidden");
+    }
+
+    async function send() {
+      const amount = Number(document.getElementById("amount").value);
+      const typed = own.checked;
+      const path = typed ? "/try" : "/decide";
+      const body = typed
+        ? {payments_1h: Number(document.getElementById("payments").value), amount_1h: Number(document.getElementById("spent").value), amount: amount}
+        : {card_id: document.getElementById("card").value, amount: amount};
+      try {
+        const response = await fetch(path, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+        if (!response.ok) {
+          showError(response.status === 422 ? "Máy chủ không nhận số vừa gửi." : "Máy chủ trả lời lỗi.");
+          return;
+        }
+        show(await response.json());
+      } catch (error) {
+        showError("Không hỏi được máy chủ.");
+      }
+    }
+
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      send();
+    });
+    function fill(card, amount, payments, spent, useOwn) {
+      own.checked = useOwn;
+      swap();
+      document.getElementById("card").value = card;
+      document.getElementById("amount").value = amount;
+      if (useOwn) {
+        document.getElementById("payments").value = payments;
+        document.getElementById("spent").value = spent;
+      }
+      send();
+    }
+    document.getElementById("coffee").addEventListener("click", () => fill("c01901", 60000, 0, 0, false));
+    document.getElementById("fifth").addEventListener("click", () => fill("c01901", 135000, 4, 4048000, true));
+    document.getElementById("eighth").addEventListener("click", () => fill("c01901", 351000, 7, 5961000, true));
+  </script>
+</body>
+</html>

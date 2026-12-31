@@ -1,0 +1,11 @@
+**
+!features/pyproject.toml
+!features/uv.lock
+!features/card_now.py
+!features/definitions.py
+!features/feature_store.yaml
+!api/pyproject.toml
+!api/uv.lock
+!api/decide.py
+!api/app.py
+!api/page.html

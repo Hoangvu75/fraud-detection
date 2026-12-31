@@ -1,5 +1,6 @@
 import os
-from datetime import datetime, timedelta
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +13,14 @@ from definitions import card_1h
 # shows the past as the store showed it then.
 STORE_DELAY = timedelta(seconds=10)
 VIEWS = ["card_1h:payments_1h", "card_1h:amount_1h"]
+
+
+@dataclass(frozen=True)
+class Stored:
+    payments_1h: int | None
+    amount_1h: int | None
+    counted_at: datetime | None
+    expired: bool
 
 
 def open_store() -> FeatureStore:
@@ -57,26 +66,31 @@ def for_learning(store: FeatureStore, payments: pd.DataFrame) -> pd.DataFrame:
     return with_this_payment(stored, payments["amount"])
 
 
-def for_answer(
-    store: FeatureStore, card_id: str, amount: int, paid_at: datetime
-) -> pd.DataFrame:
+def look_up(store: Any, card_id: str, paid_at: datetime) -> Stored:
     row: dict[str, Any] = store.get_online_features(
         features=VIEWS, entity_rows=[{"card_id": card_id}]
     ).to_dict(include_event_timestamps=True)
     payments_1h = row["payments_1h"][0]
     amount_1h = row["amount_1h"][0]
     seen_at = row["payments_1h__ts"][0]
-    looked_at = (paid_at - STORE_DELAY).timestamp()
+    if payments_1h is None or amount_1h is None or seen_at is None:
+        return Stored(None, None, None, False)
     ttl = card_1h.ttl
     if ttl is None:
         raise RuntimeError("card_1h has no ttl")
+    looked_at = (paid_at - STORE_DELAY).timestamp()
     # Feast still returns an expired count here, but leaves it out of the history used for learning
-    if (
-        payments_1h is None
-        or seen_at is None
-        or looked_at - float(seen_at) > ttl.total_seconds()
-    ):
-        payments_1h = None
-        amount_1h = None
-    stored = pd.DataFrame({"payments_1h": [payments_1h], "amount_1h": [amount_1h]})
-    return with_this_payment(stored, amount)
+    expired = looked_at - float(seen_at) > ttl.total_seconds()
+    counted_at = datetime.fromtimestamp(float(seen_at), tz=UTC)
+    return Stored(int(payments_1h), int(amount_1h), counted_at, expired)
+
+
+def numbers(stored: Stored, amount: int) -> pd.DataFrame:
+    missing = stored.expired or stored.payments_1h is None or stored.amount_1h is None
+    frame = pd.DataFrame(
+        {
+            "payments_1h": [None if missing else stored.payments_1h],
+            "amount_1h": [None if missing else stored.amount_1h],
+        }
+    )
+    return with_this_payment(frame, amount)

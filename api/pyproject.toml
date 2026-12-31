@@ -1,0 +1,31 @@
+[project]
+name = "api"
+version = "0.0.0"
+requires-python = "==3.12.*"
+dependencies = [
+    "fastapi==0.170.4",
+    "uvicorn==0.58.0",
+    "boto3==1.44.23",
+    "features",
+]
+
+[tool.uv.sources]
+features = { path = "../features", editable = true }
+
+[dependency-groups]
+dev = [
+    "mypy",
+    "pytest",
+    "httpx",
+    "ruff",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+
+[tool.ruff.lint.per-file-ignores]
+# Store, model and registry failures must fall back or be logged, whatever the library raises.
+"app.py" = ["BLE001"]

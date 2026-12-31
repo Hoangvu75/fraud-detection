@@ -7,6 +7,8 @@ on:
       - simulator/**
       - streaming/**
       - features/**
+      - training/**
+      - api/**
       - .github/workflows/image.yml
   workflow_dispatch:
 
@@ -31,10 +33,15 @@ jobs:
           SHA: ${{ github.sha }}
         # By hand there is no commit before, and then every image is built
         run: |
-          names='simulator|streaming|features'
+          names='simulator|streaming|features|training|api'
           folders=$(tr '|' '\n' <<<"$names")
           if git cat-file -e "$BEFORE" && git diff --quiet "$BEFORE" "$SHA" -- .github/workflows/image.yml; then
-            folders=$(git diff --name-only "$BEFORE" "$SHA" | cut -d/ -f1 | sort -u | grep -xE "$names" || true)
+            changed=$(git diff --name-only "$BEFORE" "$SHA")
+            folders=$(cut -d/ -f1 <<<"$changed" | sort -u | grep -xE "$names" || true)
+            # The API image copies features, so a features change rebuilds it too.
+            if grep -q '^features/' <<<"$changed"; then
+              folders=$(printf '%s\napi\n' "$folders" | sort -u)
+            fi
           fi
           echo "folders=$(jq -Rnc '[inputs | select(. != "")]' <<<"$folders")" >> "$GITHUB_OUTPUT"
 
@@ -68,7 +75,8 @@ jobs:
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         id: image
         with:
-          context: ${{ matrix.folder }}
+          context: ${{ matrix.folder == 'api' && '.' || matrix.folder }}
+          file: ${{ matrix.folder == 'api' && 'api/Dockerfile' || format('{0}/Dockerfile', matrix.folder) }}
           push: true
           tags: ghcr.io/hoangvu75/fraud-detection-${{ matrix.folder }}:${{ github.sha }}
           labels: |

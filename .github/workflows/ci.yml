@@ -23,8 +23,8 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
-      - run: uvx ruff@0.17.8 check simulator features training dags
-      - run: uvx ruff@0.17.8 format --check simulator features training dags
+      - run: uvx ruff@0.17.8 check simulator features training api dags
+      - run: uvx ruff@0.17.8 format --check simulator features training api dags
       - working-directory: features
         run: uv sync --frozen
       - working-directory: features
@@ -38,6 +38,11 @@ jobs:
         run: |
           uv sync --frozen
           uv run --frozen mypy --strict --ignore-missing-imports split.py lake.py score.py rules.py learn.py exam.py model.py thresholds.py
+          uv run --frozen pytest -q
+      - working-directory: api
+        run: |
+          uv sync --frozen
+          uv run --frozen mypy --strict --ignore-missing-imports decide.py app.py
           uv run --frozen pytest -q
       - run: shellcheck history.sh streaming/build.sh
 
@@ -61,14 +66,17 @@ jobs:
     timeout-minutes: 10
     strategy:
       matrix:
-        folder: [simulator, features, training]
+        folder: [simulator, features, training, api]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - env:
+      - if: matrix.folder != 'api'
+        env:
           FOLDER: ${{ matrix.folder }}
         run: docker build "$FOLDER"
+      - if: matrix.folder == 'api'
+        run: docker build -f api/Dockerfile .
 
   secrets:
     runs-on: ubuntu-latest

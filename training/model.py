@@ -1,6 +1,12 @@
+import gzip
+import io
+import tarfile
+import tempfile
 from dataclasses import asdict
 from datetime import datetime
+from pathlib import Path
 
+import lightgbm as lgb
 import mlflow
 import mlflow.lightgbm
 import pandas as pd
@@ -13,6 +19,32 @@ from rules import RULES
 from score import limit_for, score
 from split import SPLIT, VIETNAM, check
 from thresholds import Costs, cheapest, data, page
+
+
+def sagemaker_file(booster: lgb.Booster, folder: Path) -> Path:
+    folder.mkdir(parents=True, exist_ok=True)
+    model = folder / "model.txt"
+    booster.save_model(str(model))
+    payload = model.read_bytes()
+    packed = io.BytesIO()
+    with tarfile.open(fileobj=packed, mode="w", format=tarfile.USTAR_FORMAT) as tar:
+        info = tarfile.TarInfo("model.txt")
+        info.size = len(payload)
+        info.mtime = 0
+        info.mode = 0o644
+        info.uid = 0
+        info.gid = 0
+        info.uname = ""
+        info.gname = ""
+        tar.addfile(info, io.BytesIO(payload))
+    archive = folder / "model.tar.gz"
+    # SageMaker reads this file; time and user in the headers would change the bytes.
+    with (
+        archive.open("wb") as raw,
+        gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=0) as compressed,
+    ):
+        compressed.write(packed.getvalue())
+    return archive
 
 
 def main() -> None:
@@ -71,6 +103,8 @@ def main() -> None:
             input_example=exam_numbers[FEATURES].head(),
             registered_model_name="fraud",
         )
+        with tempfile.TemporaryDirectory() as folder:
+            mlflow.log_artifact(str(sagemaker_file(booster, Path(folder))))
         version = logged.registered_model_version
         if version is None:
             raise RuntimeError("the model was not registered")

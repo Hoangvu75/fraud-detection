@@ -1,0 +1,61 @@
+# API quyết định: trả lời một lần quẹt thẻ
+
+Đang chạy từ 01/01/2027 ở <http://decision.localhost>. Trang này cho quẹt thử và xem từng bước.
+
+## Một lần quẹt đi qua đâu
+
+Ví dụ thẻ c01901, lần quẹt thứ 5, số tiền 135.000 đ:
+
+1. **Mở sổ.** Đọc DynamoDB: thẻ này đã quẹt 4 lần, tổng 4.048.000 đ trong 1 giờ qua. Đợi tối đa 50 ms.
+2. **Số có quá 1 giờ không?** Còn mới thì giữ, quá 1 giờ thì coi như 0.
+3. **Cộng lần quẹt này:** 5 lần, tổng 4.183.000 đ.
+4. **Hỏi model** ở SageMaker Endpoint: 0,2048. Đợi tối đa 50 ms.
+5. **So với hai ngưỡng** 0,0198 và 0,2771: nằm giữa, nên hỏi chủ thẻ.
+
+Bước 2 và 3 dùng đúng công thức lúc học, xem [skew.md](skew.md).
+
+## Model chết thì sao
+
+Bạn đã chọn (01/01/2027): dùng luật tay. Hỏi chủ thẻ khi số tiền trên 2.000.000 đ, hoặc khi đây là lần thứ 4 trở lên trong 1 giờ. Còn lại cho qua. Luật tay không bao giờ chặn.
+
+Ước tính trên đề thi tháng 11, mỗi giờ model chết thì mất:
+
+| Cách làm | Thiệt hại mỗi giờ |
+|---|---|
+| Model còn sống, để so | 1,5 triệu |
+| **Luật tay** | **1,9 triệu** |
+| Cho qua hết | 9 triệu |
+| Chặn hết | 84 triệu |
+
+Chết và trả lời chậm được coi như nhau, vì khách đứng ở quầy không phân biệt được. DynamoDB chết cũng dùng luật tay, nhưng lúc đó chỉ còn biết số tiền.
+
+Muốn tự thử, chạy trong WSL rồi bấm lại các nút trên trang:
+
+```sh
+docker stop floci-aws-sagemaker-endpoint-000000000000-us-east-1-fraud-1    # model chết
+docker start floci-aws-sagemaker-endpoint-000000000000-us-east-1-fraud-1   # model sống lại
+```
+
+## Đã đo (01/01/2027, trên một laptop)
+
+| Số lượt mỗi giây | Một nửa số khách chờ dưới | 99% khách chờ dưới | Số lượt phải dùng luật tay |
+|---|---|---|---|
+| 5 | 32 ms | 82 ms | 0 trên 25 |
+| 20 | 28 ms | 86 ms | 2 trên 160 |
+| 50 | 34 ms | 101 ms | 11 trên 300 |
+
+Khách giả lập hiện quẹt khoảng 1 lượt mỗi 8 giây. Mỗi lần đo chỉ vài giây, nên con số 99% còn thô.
+
+- Tắt model khi khách đang quẹt 20 lượt mỗi giây: không lượt nào lỗi, luật tay trả lời trong khoảng 60 ms.
+- Laptop bận việc khác thì thỉnh thoảng model trả lời quá 50 ms, và trang ghi "Model không trả lời kịp".
+- Hỏi API 400 tổ hợp rồi so với điểm tự tính từ file model: 394 lượt do model trả lời đều trùng tuyệt đối, 6 lượt còn lại dùng luật tay.
+
+## Đổi model
+
+Sửa khối `model` trong `platform/decision/values.yaml` của repo `fraud-detection-gitops`: số bản, file, và hai ngưỡng. Ba thứ này đi cùng nhau, vì ngưỡng được chọn cho đúng một bản model.
+
+Merge xong, endpoint mới được dựng bên cạnh endpoint cũ. API chỉ chuyển sang khi model mới đã trả lời được, rồi endpoint cũ mới bị xoá. Muốn quay lại bản trước thì revert pull request đó.
+
+## Chưa có
+
+Giao dịch của khách giả lập chưa đi qua API, và câu trả lời chưa được ghi lại ở đâu. Đó là phần tiếp theo.

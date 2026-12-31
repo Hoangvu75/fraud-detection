@@ -6,6 +6,7 @@
 | Floci (S3, EKS, RDS, DynamoDB, SageMaker, Athena, Secrets Manager) | http://localhost:4566/_floci/ui | Danh sách tài nguyên AWS đang có | Không |
 | Iceberg, RDS, DynamoDB, Kafka | http://dbx.localhost | Dữ liệu bên trong từng nơi | Mật khẩu, lệnh 1 |
 | Argo CD | http://argocd.localhost | Những gì đang chạy trên EKS | `admin`, lệnh 2 |
+| **API quyết định** | http://decision.localhost | Quẹt thử một thẻ, xem từng bước ra câu trả lời. Giải thích ở [decision.md](decision.md) | Không |
 | MLflow | http://mlflow.localhost | Các lần train và model đã đăng ký | Không |
 | Feast | http://feast.localhost | Danh sách feature, và mỗi feature lấy từ đâu | Không |
 | Airflow | http://airflow.localhost | Các DAG và lần chạy | `admin`, lệnh 3 |

@@ -5,7 +5,8 @@ Kafka, Flink, Feast, Airflow and SageMaker run on one computer, on an emulated A
 
 > **Status:** payments flow by themselves: a simulator sends about 10,000 a day, 9 in every 1,000 are fraud, and
 > Flink counts them within seconds. The first model catches 2.6 times as many frauds as the rule "block above
-> 5 million VND", with fewer honest customers blocked. It does not decide on live payments yet.
+> 5 million VND", with fewer honest customers blocked. It answers behind an API, usually
+> in about 30 ms, but the live payments do not go through it yet.
 > The [plan](docs/PLAN.md) and the [notes](docs/notes/) are in Vietnamese.
 >
 > A learning project. The payments are simulated, so its scores say nothing about real fraud.

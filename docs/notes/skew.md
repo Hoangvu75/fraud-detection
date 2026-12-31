@@ -1,6 +1,6 @@
 # Lúc học và lúc dùng phải nhìn thấy cùng một loại số
 
-Tên tiếng Anh: training-serving skew. Đo ngày 31/12/2026, trước khi dựng API.
+Tên tiếng Anh: training-serving skew. Đo ngày 31/12/2026, trước khi dựng [API](decision.md).
 
 ## Hai chỗ lệch
 
@@ -37,7 +37,7 @@ Công thức nằm trong `features/card_now.py`, hàm `with_this_payment`:
 
 Hai lối vào, cùng một công thức:
 
-| | Lúc học: `for_learning` | Lúc trả lời: `for_answer` |
+| | Lúc học: `for_learning` | Lúc trả lời: `look_up` rồi `numbers` |
 |---|---|---|
 | Đọc từ | S3, qua Feast | DynamoDB, qua Feast |
 | Nhìn vào lúc nào | 10 giây trước mỗi giao dịch cũ | Ngay bây giờ |

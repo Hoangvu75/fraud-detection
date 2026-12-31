@@ -161,7 +161,7 @@ Bắt đầu bằng luật tay như "trên 5 triệu thì chặn", rồi LightGB
 
 **Bạn học:** precision và recall bằng ví dụ, đường cong đánh đổi, tính tiền cho từng ngưỡng, và vì sao "model bắt được" khác "hệ thống ngăn được". **Bạn quyết:** hai ngưỡng.
 
-**Đã làm (30/12/2026):** luật tay và model LightGBM đầu tiên, chấm trên cùng một đề thi. Có trang chọn hai ngưỡng theo tiền trong MLflow. Kết quả ở [exam.md](notes/exam.md). Bạn đã chọn mức rẻ nhất: hỏi trên 0,0198, chặn trên 0,2676 (31/12/2026). Bộ giả lập sẽ trả lời xác minh từ Phase 4, khi có API để hỏi.
+**Đã làm (30/12/2026):** luật tay và model LightGBM đầu tiên, chấm trên cùng một đề thi. Có trang chọn hai ngưỡng theo tiền trong MLflow. Kết quả ở [exam.md](notes/exam.md). Bạn đã chọn mức rẻ nhất: hỏi trên 0,0198, chặn trên 0,2676 (31/12/2026). Sau khi chữa lệch số ở Phase 3, ngưỡng chặn tính lại là 0,2771. Bộ giả lập sẽ trả lời xác minh từ Phase 4, khi có API để hỏi.
 
 ### Phase 3. Kafka, Flink và Feast
 
@@ -183,6 +183,10 @@ Các feature của Phase 2 giờ được tính liên tục, khai báo trong Fea
 Đọc feature, xin điểm, áp ngưỡng, trả lời. Mục tiêu 99% câu trả lời dưới 100 ms, đo bằng thử tải.
 
 **Bạn học:** model chết thì cho qua hết, chặn hết, hay lùi về luật tay? **Bạn quyết** câu này, vì nó là chuyện tiền chứ không phải kỹ thuật.
+
+**Đã làm (01/01/2027):** API chạy trên EKS, model fraud bản 1 chạy ở SageMaker Endpoint, đổi model bằng một pull request. Bạn đã chọn: model chết thì dùng luật tay, không bao giờ chặn. Cách chạy và số đo ở [decision.md](notes/decision.md).
+
+**Còn lại:** khách giả lập quẹt qua API và trả lời khi bị hỏi, mọi câu trả lời được ghi lại, rồi thử tải lâu hơn.
 
 ### Phase 5. Airflow
 

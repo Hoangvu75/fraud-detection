@@ -41,13 +41,11 @@ model {
     icon tech:k3s
 
     api = service 'API quyết định' {
-      #planned
-      description 'Trả lời trong 0,1 giây: cho qua, xác minh, chặn. Phase 4'
-      style {
-        color muted
-        opacity 40%
-        border dashed
-      }
+      #running
+      description 'Trả lời trong 0,1 giây: cho qua, hỏi chủ thẻ, chặn. Model chết hoặc trả lời chậm thì dùng luật tay. Hiện bạn quẹt thử trên trang; khách giả lập sẽ đi qua đây ở phần sau của Phase 4.'
+      technology 'Python'
+      icon tech:python
+      link http://decision.localhost
     }
 
     simulator = service 'Bộ giả lập' {
@@ -89,6 +87,11 @@ model {
       #running
       description 'Điểm của mỗi lần train và nơi đăng ký model. Hiện có điểm của bốn luật tay, hai lần train bằng tay từ máy của bạn, trang chọn hai ngưỡng, và model fraud bản 1 đã đăng ký.'
       link http://mlflow.localhost
+    }
+
+    sagemaker = service 'Bộ điều khiển SageMaker' {
+      #running
+      description 'Đọc model và endpoint khai báo trong repo gitops, rồi tạo chúng trên SageMaker.'
     }
 
     monitoring = service 'Prometheus, Grafana' {
@@ -207,15 +210,10 @@ model {
     }
 
     endpoint = service 'SageMaker Endpoint' {
-      #planned
-      description 'Cho điểm của model qua HTTP. Phase 4'
+      #running
+      description 'Giữ model fraud bản 1 luôn bật và cho điểm qua HTTP.'
       technology 'SageMaker'
       icon aws:sage-maker
-      style {
-        color muted
-        opacity 40%
-        border dashed
-      }
     }
 
     rds = store 'RDS PostgreSQL' {
@@ -264,11 +262,14 @@ model {
   eks.argocd .running eks.dbx 'áp dụng'
   eks.argocd .running eks.eso 'áp dụng'
   eks.argocd .running eks.gateway 'áp dụng'
+  eks.argocd .running eks.api 'áp dụng'
+  eks.argocd .running eks.sagemaker 'áp dụng'
   github.code .running eks.airflow 'lấy DAG mỗi 30 giây'
   github.code .running eks.flink 'image chứa câu SQL'
   github.code .running eks.push 'image'
   github.code .running eks.feast 'image'
   github.code .running eks.simulator 'image'
+  github.code .running eks.api 'image'
   engineer .running github.code 'merge pull request'
   engineer .running github.gitops 'merge pull request'
   engineer .running github.terraform 'merge, rồi chạy terraform apply'
@@ -290,15 +291,18 @@ model {
   eks.gateway .running eks.feast 'dẫn tới trang'
   eks.gateway .running eks.dbx 'dẫn tới trang'
   eks.gateway .running eks.diagrams 'dẫn tới trang'
+  eks.gateway .running eks.api 'dẫn tới trang'
   github.code .running eks.diagrams 'lấy biểu đồ mỗi 30 giây'
   eks.argocd .running eks.diagrams 'áp dụng'
 
-  customer .planned eks.api 'quẹt thẻ, chờ trả lời'
-  eks.api .planned aws.dynamodb 'lấy số mới nhất, bằng thư viện Feast'
-  eks.api .planned aws.endpoint 'xin điểm'
+  customer .manual eks.api 'quẹt thẻ, chờ trả lời'
+  eks.api .running aws.dynamodb 'lấy số mới nhất, bằng thư viện Feast'
+  eks.api .running aws.endpoint 'xin điểm'
   eks.api .planned aws.kafka.payments 'ghi lại giao dịch và quyết định'
   aws.training .planned eks.mlflow 'ghi điểm và model'
-  eks.mlflow .planned aws.endpoint 'model được chọn qua pull request, bạn duyệt'
+  aws.s3.models .running aws.endpoint 'file model được chọn qua pull request'
+  eks.mlflow .running aws.endpoint 'model được chọn qua pull request, bạn duyệt'
+  eks.sagemaker .running aws.endpoint 'tạo endpoint'
   eks.monitoring .planned eks.api 'thu số đo'
   eks.monitoring .planned eks.flink 'thu số đo'
 }

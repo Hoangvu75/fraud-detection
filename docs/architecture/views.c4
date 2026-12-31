@@ -19,8 +19,8 @@ views {
     description '''
       Các phần được xếp theo việc nó làm. Bấm vào một ô để xem nó là gì và nối với đâu.
       Đang chạy: màu thường, nét liền.
-      Chạy tay: màu hổ phách, nét đứt. Việc chạy được, nhưng bạn tự khởi động trong WSL.
-      Chưa có: màu xám, viền đứt, mờ. Mô tả ghi phase, ví dụ Phase 4.
+      Chạy tay: màu hổ phách, nét đứt. Việc chạy được, nhưng bạn tự làm.
+      Chưa có: màu xám, viền đứt, mờ. Mô tả ghi phase, ví dụ Phase 7.
     '''
 
     include customer, eks.simulator
@@ -51,32 +51,30 @@ views {
       Ví dụ thẻ c01901, ngày 30/12 lúc 12:11, số tiền 135.000 đ.
       API trả lời trước, bằng số đã biết. Việc đếm lần quẹt này xảy ra sau, và phục vụ lần sau.
       Đang chạy: màu thường, nét liền.
-      Chưa có: màu xám, viền đứt, mờ. Mô tả ghi phase, ví dụ Phase 4.
+      Chạy tay: màu hổ phách, nét đứt. Việc chạy được, nhưng bạn tự làm.
+      Chưa có: màu xám, viền đứt, mờ. Mô tả ghi phase, ví dụ Phase 7.
     '''
 
-    customer -[planned]-> eks.api 'quẹt thẻ, chờ trả lời' {
-      notes 'Chưa có, Phase 4. Thẻ c01901, ngày 30/12 lúc 12:11, thanh toán 135.000 đ. Hiện bộ giả lập đóng vai khách.'
+    customer -[manual]-> eks.api 'quẹt thẻ, chờ trả lời' {
+      notes 'Hiện bạn quẹt thử trên trang decision.localhost. Thẻ c01901, ngày 30/12 lúc 12:11, thanh toán 135.000 đ.'
     }
     eks.api <- aws.dynamodb 'lấy số mới nhất' {
-      notes 'Chưa có, Phase 4. API đọc số đã biết từ trước, bằng thư viện Feast. Lần quẹt này chưa nằm trong số đó.'
-      color muted
-      line dashed
+      line solid
+      notes 'Đang chạy. DynamoDB giữ 4 lần và 4.048.000 đ. API đọc số đã biết từ trước, bằng thư viện Feast, rồi cộng lần quẹt này: 5 lần, 4.183.000 đ.'
     }
-    eks.api -[planned]-> aws.endpoint 'xin điểm' {
-      notes 'Chưa có, Phase 4. API xin điểm. Endpoint trả điểm ở bước sau.'
+    eks.api -[running]-> aws.endpoint 'xin điểm' {
+      notes 'Đang chạy. API xin điểm với 5 lần và 4.183.000 đ. Endpoint trả điểm ở bước sau.'
     }
     eks.api <- aws.endpoint 'trả điểm' {
-      notes 'Chưa có, Phase 4. Endpoint trả điểm của model qua HTTP.'
-      color muted
-      line dashed
+      line solid
+      notes 'Đang chạy. Model cho 0,2048. Điểm nằm giữa hai ngưỡng 0,0198 và 0,2771, nên câu trả lời là "hỏi chủ thẻ". Quá 50 ms không trả lời thì API dùng luật tay.'
     }
     customer <- eks.api 'trả lời' {
-      notes 'Chưa có, Phase 4. API trả lời trước: cho qua, xác minh, hoặc chặn. Khách không chờ Flink đếm.'
-      color muted
-      line dashed
+      line solid
+      notes 'Đang chạy. API trả lời trước: hỏi chủ thẻ. Khách không chờ Flink đếm.'
     }
     eks.api -[planned]-> aws.kafka.payments 'ghi giao dịch và quyết định' {
-      notes 'Chưa có, Phase 4. API ghi lại giao dịch và quyết định.'
+      notes 'Chưa có, phần sau của Phase 4. Hiện bộ giả lập tự ghi giao dịch vào Kafka.'
     }
     aws.kafka.payments -[running]-> eks.flink 'đọc từng giao dịch' {
       notes 'Đang chạy. Flink đọc từng giao dịch.'
@@ -101,7 +99,7 @@ views {
     description '''
       Airflow gọi một lần train, rồi model được chọn qua pull request.
       Đang chạy: màu thường, nét liền.
-      Chưa có: màu xám, viền đứt, mờ. Mô tả ghi phase, ví dụ Phase 4.
+      Chưa có: màu xám, viền đứt, mờ. Mô tả ghi phase, ví dụ Phase 7.
     '''
 
     eks.airflow -[running]-> aws.training 'gọi train, chờ xong' {
@@ -113,13 +111,11 @@ views {
     aws.training -[planned]-> eks.mlflow 'ghi điểm và model' {
       notes 'Chưa có, Phase 5. Model fraud bản 1 trong MLflow được train bằng tay từ máy của bạn, bằng cùng một file learn.py. Số để học lấy qua Feast từ S3.'
     }
-    engineer -[planned]-> github 'duyệt pull request' {
-      notes 'Bạn duyệt pull request chọn model. Chưa có: đưa model ra endpoint ở Phase 4, tự mở pull request ở Phase 5.'
-      color muted
-      line dashed
+    engineer -[running]-> github.gitops 'duyệt pull request' {
+      notes 'Bạn duyệt pull request chọn bản model và hai ngưỡng. Từ Phase 5 thì pull request tự mở.'
     }
-    eks.mlflow -[planned]-> aws.endpoint 'model được chọn' {
-      notes 'Chưa có, Phase 4. Model được chọn qua pull request, bạn duyệt, rồi endpoint dùng model đó.'
+    eks.mlflow -[running]-> aws.endpoint 'model được chọn' {
+      notes 'Argo CD áp dụng, bộ điều khiển SageMaker dựng endpoint mới bên cạnh endpoint cũ. API chỉ chuyển sang khi model mới đã trả lời được.'
     }
   }
 
@@ -127,13 +123,14 @@ views {
     title 'Code đi vào hệ thống thế nào'
     order 4
     description '''
-      Bạn merge pull request vào GitHub. Argo CD theo dõi nhánh main của repo gitops rồi áp dụng lên EKS. Repo fraud-detection đưa DAG cho Airflow, và image cho Flink, push.py, Feast cùng bộ giả lập.
+      Bạn merge pull request vào GitHub. Argo CD theo dõi nhánh main của repo gitops rồi áp dụng lên EKS. Repo fraud-detection đưa DAG cho Airflow, và image cho API quyết định, Flink, push.py, Feast cùng bộ giả lập.
       Đang chạy: màu thường, nét liền.
-      Chưa có: màu xám, viền đứt, mờ. Mô tả ghi phase, ví dụ Phase 4.
+      Chưa có: màu xám, viền đứt, mờ. Mô tả ghi phase, ví dụ Phase 7.
     '''
 
     include engineer, github, github.code, github.gitops, github.terraform
     include eks.argocd
+    include eks.api, eks.sagemaker, aws.endpoint
     include eks.simulator, eks.flink, eks.push, eks.airflow, eks.mlflow, eks.feast, eks.dbx, eks.eso, eks.gateway
 
     exclude eks.eso -> eks.flink
@@ -149,6 +146,8 @@ views {
     exclude eks.gateway -> eks.mlflow
     exclude eks.gateway -> eks.feast
     exclude eks.gateway -> eks.dbx
+    exclude eks.gateway -> eks.api
+    exclude eks.api -> aws.endpoint
 
     autoLayout LeftRight 120 70
   }
@@ -160,7 +159,7 @@ views {
       Terraform tạo mật khẩu. External Secrets đọc Secrets Manager và tạo Secret cho sáu dịch vụ.
       Đang chạy: màu thường, nét liền.
       Chạy tay: màu hổ phách, nét đứt. Việc chạy được, nhưng bạn tự khởi động trong WSL.
-      Chưa có: màu xám, viền đứt, mờ. Mô tả ghi phase, ví dụ Phase 4.
+      Chưa có: màu xám, viền đứt, mờ. Mô tả ghi phase, ví dụ Phase 7.
     '''
 
     include github.terraform, aws.secrets, eks.eso
@@ -175,10 +174,11 @@ views {
     description '''
       Traefik Gateway dẫn các trang *.localhost. DBX chỉ đọc RDS, DynamoDB, fraud-lake và Kafka.
       Đang chạy: màu thường, nét liền.
-      Chưa có: màu xám, viền đứt, mờ. Mô tả ghi phase, ví dụ Phase 4.
+      Chưa có: màu xám, viền đứt, mờ. Mô tả ghi phase, ví dụ Phase 7.
     '''
 
     include engineer, eks.gateway
+    include eks.api
     include eks.argocd, eks.airflow, eks.flink, eks.mlflow, eks.feast, eks.dbx, eks.diagrams
     include aws.rds, aws.dynamodb, aws.s3.lake, aws.kafka
 
@@ -189,11 +189,14 @@ views {
     exclude eks.argocd -> eks.feast
     exclude eks.argocd -> eks.dbx
     exclude eks.argocd -> eks.diagrams
+    exclude eks.argocd -> eks.api
     exclude eks.airflow -> aws.rds
     exclude eks.mlflow -> aws.rds
     exclude eks.flink -> aws.s3.lake
     exclude aws.kafka -> eks.flink
     exclude eks.flink -> aws.kafka
+    exclude eks.api -> aws.dynamodb
+    exclude eks.api -> aws.kafka
 
     autoLayout LeftRight 90 50
   }

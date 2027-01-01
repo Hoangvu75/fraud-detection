@@ -40,6 +40,7 @@ class Seen:
     points: Any
     answer: str
     decided_by: Any
+    asked_instead: bool
 
 
 @dataclass(frozen=True)
@@ -74,6 +75,11 @@ class Recent:
             points=row["points"],
             answer=str(row["answer"]),
             decided_by=row["decided_by"],
+            asked_instead=(
+                row["answer"] == "ask"
+                and row["decided_by"] == "model"
+                and row["points"] > row["block_above"]
+            ),
         )
         with self.lock:
             self.decisions.pop(payment_id, None)
@@ -165,6 +171,7 @@ class Recent:
                 "points": seen.points,
                 "answer": seen.answer,
                 "decided_by": seen.decided_by,
+                "asked_instead": seen.asked_instead,
                 "reply": self._reply(seen, now),
             }
             for seen in heapq.nlargest(LAST, rows, key=lambda seen: seen.when)

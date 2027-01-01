@@ -32,9 +32,4 @@ def split_for(night: date) -> Split:
     learn_from = date(2026, 9, 1)
     if learn_to - learn_from < timedelta(days=14):
         raise ValueError("There are fewer than 14 days to learn from.")
-    if exam_to > date(2027, 1, 1):
-        raise ValueError(
-            "From 2027-01-01 on, blocked payments get no complaints. "
-            "Learning from them makes the model blind: docs/notes/blind.md."
-        )
     return Split(learn_from, learn_to, exam_from, exam_to)

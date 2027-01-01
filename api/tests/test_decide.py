@@ -1,7 +1,13 @@
-from decide import Limits, Rule, by_points, by_rule
+from decide import Limits, Rule, ask_instead, by_points, by_rule
 
-LIMITS = Limits(ask_above=0.02, block_above=0.27)
+LIMITS = Limits(ask_above=0.02, block_above=0.27, ask_one_in=20)
 RULE = Rule(ask_above_amount=2_000_000, ask_from_payments=4)
+
+
+def test_draw_is_the_same_in_any_order() -> None:
+    ids = [f"p{number}" for number in range(1, 41)]
+    assert [key for key in ids if ask_instead(key, 20)] == ["p3", "p11"]
+    assert [key for key in reversed(ids) if ask_instead(key, 20)] == ["p11", "p3"]
 
 
 def test_by_points_at_and_around_both_limits() -> None:

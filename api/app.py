@@ -19,7 +19,7 @@ from fastapi import FastAPI
 from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import AwareDatetime, BaseModel, Field, model_validator
 
-from decide import Limits, Rule, by_points, by_rule
+from decide import Limits, Rule, ask_instead, by_points, by_rule
 from events import Events
 from recent import Recent, watch
 
@@ -94,7 +94,11 @@ def read_settings() -> tuple[str, str, Limits, Rule]:
     return (
         os.environ["MODEL_ENDPOINT"],
         os.environ["MODEL_VERSION"],
-        Limits(float(os.environ["ASK_ABOVE"]), float(os.environ["BLOCK_ABOVE"])),
+        Limits(
+            float(os.environ["ASK_ABOVE"]),
+            float(os.environ["BLOCK_ABOVE"]),
+            int(os.environ["ASK_ONE_IN"]),
+        ),
         Rule(int(os.environ["RULE_AMOUNT"]), int(os.environ["RULE_PAYMENTS"])),
     )
 
@@ -218,6 +222,7 @@ def create_app(
         amount: int,
         card_id: str | None,
         store_ms: int,
+        payment_id: str | None = None,
     ) -> dict[str, Any]:
         started = time.perf_counter()
         row = None if found is None else numbers(found, amount).iloc[0]
@@ -250,6 +255,7 @@ def create_app(
             model_ms = round((time.perf_counter() - model_started) * 1000)
             if points is None:
                 why = "model"
+        asked_instead = False
         if points is None:
             payments_now = None if figures is None else figures["payments_now"]
             answer = by_rule(amount, payments_now, rule)
@@ -257,8 +263,13 @@ def create_app(
         else:
             answer = by_points(points, limits)
             decided = "model"
+            if answer == "block" and payment_id is not None:
+                asked_instead = ask_instead(payment_id, limits.ask_one_in)
+                if asked_instead:
+                    answer = "ask"
         body = {
             "answer": answer,
+            "asked_instead": asked_instead,
             "decided_by": decided,
             "why_rule": why,
             "stored": stored_json(found),
@@ -324,7 +335,7 @@ def create_app(
     @app.post("/decide")
     def decide_card(body: DecideIn) -> dict[str, Any]:
         found, store_ms = lookup_card(body.card_id, body.paid_at)
-        answer = decide(found, body.amount, body.card_id, store_ms)
+        answer = decide(found, body.amount, body.card_id, store_ms, body.payment_id)
         figures = answer["numbers"]
         state["events"].payment(
             body.payment_id,
@@ -348,6 +359,7 @@ def create_app(
             limits.ask_above,
             limits.block_above,
             answer["milliseconds"]["total"],
+            limits.ask_one_in,
         )
         return answer
 

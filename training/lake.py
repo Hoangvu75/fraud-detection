@@ -6,7 +6,13 @@ from pyiceberg.catalog import Catalog, load_catalog
 from pyiceberg.table import Table
 
 WAREHOUSE = "s3://fraud-lake/warehouse"
-TABLES = ("fraud.payments", "fraud.card_1h", "fraud.complaints")
+TABLES = (
+    "fraud.payments",
+    "fraud.card_1h",
+    "fraud.complaints",
+    "fraud.decisions",
+    "fraud.confirmations",
+)
 
 
 def endpoint() -> str:
@@ -56,20 +62,41 @@ class Lake:
             .to_pandas()
         )
 
-    def payments_between(
-        self, start: datetime, end: datetime, as_of: datetime
-    ) -> pd.DataFrame:
+    def payments_between(self, start: datetime, end: datetime) -> pd.DataFrame:
         window = f"paid_at >= '{start.isoformat()}' and paid_at < '{end.isoformat()}'"
-        payments = self._rows(
+        return self._rows(
             "fraud.payments",
             window,
-            ("payment_id", "card_id", "shop_id", "amount", "paid_at"),
+            ("payment_id", "card_id", "amount", "paid_at"),
         )
+
+    def complaints_before(self, as_of: datetime) -> pd.DataFrame:
         # Never read simulator.truth: a bank has no such table.
-        complaints = self._rows(
+        return self._rows(
             "fraud.complaints",
             f"reported_at < '{as_of.isoformat()}'",
             ("payment_id",),
         )
-        payments["fraud"] = payments["payment_id"].isin(complaints["payment_id"])
-        return payments
+
+    def decisions_between(self, start: datetime, as_of: datetime) -> pd.DataFrame:
+        # A payment just before midnight can get its decision the next day.
+        return self._rows(
+            "fraud.decisions",
+            f"decided_at >= '{start.isoformat()}' and decided_at < '{as_of.isoformat()}'",
+            (
+                "payment_id",
+                "decided_at",
+                "answer",
+                "decided_by",
+                "points",
+                "block_above",
+                "ask_one_in",
+            ),
+        )
+
+    def confirmations_before(self, as_of: datetime) -> pd.DataFrame:
+        return self._rows(
+            "fraud.confirmations",
+            f"answered_at < '{as_of.isoformat()}'",
+            ("payment_id", "answered_at", "confirmed"),
+        )

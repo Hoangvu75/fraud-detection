@@ -17,7 +17,8 @@ CREATE TABLE decisions (
   model_version STRING,
   ask_above DOUBLE,
   block_above DOUBLE,
-  total_ms BIGINT
+  total_ms BIGINT,
+  ask_one_in INT
 ) WITH (
   'connector' = 'kafka',
   'topic' = 'decisions',
@@ -57,7 +58,8 @@ CREATE TABLE IF NOT EXISTS lake.fraud.decisions (
   model_version STRING,
   ask_above DOUBLE,
   block_above DOUBLE,
-  total_ms BIGINT
+  total_ms BIGINT,
+  ask_one_in INT
 ) WITH (
   'write.metadata.delete-after-commit.enabled' = 'true',
   'write.metadata.previous-versions-max' = '20'
@@ -90,7 +92,8 @@ SELECT
   model_version,
   ask_above,
   block_above,
-  total_ms
+  total_ms,
+  ask_one_in
 FROM decisions;
 
 INSERT INTO lake.fraud.confirmations

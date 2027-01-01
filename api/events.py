@@ -98,6 +98,7 @@ class Events:
         ask_above: float,
         block_above: float,
         total_ms: int,
+        ask_one_in: int,
     ) -> None:
         self._send(
             "decisions",
@@ -119,6 +120,9 @@ class Events:
                     "ask_above": ask_above,
                     "block_above": block_above,
                     "total_ms": total_ms,
+                    "ask_one_in": (ask_one_in or None)
+                    if decided_by == "model"
+                    else None,
                 }
             ),
         )

@@ -15,7 +15,7 @@ SETTINGS: dict[str, Any] = {
 
 
 def learn(payments: pd.DataFrame, settings: dict[str, Any]) -> lgb.Booster:
-    data = lgb.Dataset(payments[FEATURES], payments[LABEL])
+    data = lgb.Dataset(payments[FEATURES], payments[LABEL], weight=payments["weight"])
     return lgb.train(
         {
             "objective": "binary",

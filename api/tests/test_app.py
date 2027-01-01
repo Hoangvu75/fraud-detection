@@ -2,15 +2,16 @@ import json
 import time
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from unittest.mock import patch
 
+import pytest
 from fastapi.testclient import TestClient
 
-from app import create_app
+from app import create_app, read_settings
 from decide import Limits, Rule
 from events import Events
 from recent import Recent
 
-LIMITS = Limits(0.02, 0.27)
 RULE = Rule(2_000_000, 4)
 CONTRACT = {
     "payment_id",
@@ -27,6 +28,7 @@ CONTRACT = {
     "ask_above",
     "block_above",
     "total_ms",
+    "ask_one_in",
 }
 
 
@@ -155,7 +157,11 @@ def paid(
 
 
 def client(
-    store: Store, model: Model, events: Any = None, recent: Recent | None = None
+    store: Store,
+    model: Model,
+    events: Any = None,
+    recent: Recent | None = None,
+    ask_one_in: int = 20,
 ) -> TestClient:
     return TestClient(
         create_app(
@@ -165,10 +171,52 @@ def client(
             recent=Recent() if recent is None else recent,
             endpoint="fraud",
             version="1",
-            limits=LIMITS,
+            limits=Limits(0.02, 0.27, ask_one_in),
             rule=RULE,
         )
     )
+
+
+def test_ask_one_in_setting(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ASK_ONE_IN", "7")
+    assert read_settings()[2].ask_one_in == 7
+    monkeypatch.setenv("ASK_ONE_IN", "-1")
+    with pytest.raises(ValueError, match="ASK_ONE_IN"):
+        read_settings()
+
+
+@pytest.mark.parametrize(
+    ("payment_id", "points", "rate", "answer", "instead", "recorded"),
+    [
+        ("p3", 0.9, 20, "ask", True, 20),
+        ("p1", 0.9, 20, "block", False, 20),
+        ("p3", 0.27, 20, "ask", False, 20),
+        ("p3", 0.9, 0, "block", False, None),
+        ("p1", 0.9, 1, "ask", True, 1),
+        ("p3", None, 20, "ask", False, None),
+    ],
+)
+def test_ask_instead_of_block(
+    payment_id: str,
+    points: float | None,
+    rate: int,
+    answer: str,
+    instead: bool,
+    recorded: int | None,
+) -> None:
+    capture = Capture()
+    payment = paid(payment_id=payment_id, amount=3_000_000)
+    with (
+        client(Store(), Model(points), Events(capture), ask_one_in=rate) as http,
+        patch("app.log.info") as log,
+    ):
+        body = http.post("/decide", json=payment).json()
+    assert body["answer"] == answer
+    assert body["asked_instead"] is instead
+    assert json.loads(log.call_args.args[0])["asked_instead"] is instead
+    decision = json.loads(capture.sent[1][2])
+    assert decision["answer"] == answer
+    assert decision["ask_one_in"] == recorded
 
 
 def test_normal_decision() -> None:
@@ -338,6 +386,7 @@ def test_decision_is_recorded_with_the_payment() -> None:
     assert decision["ask_above"] == 0.02
     assert decision["block_above"] == 0.27
     assert decision["total_ms"] == body["milliseconds"]["total"]
+    assert decision["ask_one_in"] == 20
     assert capture.sent[0][1] == b"c01901"
     assert capture.sent[1][1] == b"c01901"
 
@@ -372,7 +421,7 @@ def test_answer_comes_when_the_producer_raises() -> None:
 def test_try_records_nothing() -> None:
     capture = Capture()
     events = Events(capture)
-    with client(Store(), Model(0.01), events=events) as http:
+    with client(Store(), Model(0.9), events=events, ask_one_in=1) as http:
         by_card = http.post("/try", json={"card_id": "c01901", "amount": 60_000})
         by_counts = http.post(
             "/try",
@@ -380,6 +429,9 @@ def test_try_records_nothing() -> None:
         )
     assert by_card.status_code == 200
     assert by_counts.status_code == 200
+    for response in (by_card, by_counts):
+        assert response.json()["answer"] == "block"
+        assert response.json()["asked_instead"] is False
     assert capture.sent == []
 
 

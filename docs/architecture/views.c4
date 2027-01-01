@@ -242,7 +242,7 @@ views {
       notes 'Bước exam. Model mới và model đang dùng đoán cùng một bảng thi, rồi điểm của cả hai được ghi vào MLflow.'
     }
     eks.airflow -[running]-> github.gitops 'mở pull request' {
-      notes 'Ba bước gate, latest và propose. Chỉ mở khi model mới đỡ thiệt hại ít nhất 3%. Chưa đêm nào đạt: đêm 23/12 được 1,35%, đêm 01/01 là -0,38%.'
+      notes 'Ba bước gate, latest và propose. Chỉ mở khi model mới đỡ thiệt hại ít nhất 3%. Mười đêm đầu không đêm nào đạt. Tối 01/01, model với năm feature đỡ 10,3% và pull request được mở.'
     }
     engineer -[running]-> github.gitops 'duyệt pull request' {
       notes 'Bạn duyệt pull request chọn bản model và hai ngưỡng.'

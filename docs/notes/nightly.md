@@ -2,7 +2,7 @@
 
 Mỗi đêm lúc 02:00, Airflow chạy DAG `nightly`: học một model mới, cho nó thi, và nếu nó hơn hẳn model đang dùng thì mở pull request để bạn duyệt. Xem ở http://airflow.localhost, điểm ở http://mlflow.localhost, thí nghiệm `fraud`.
 
-Chưa đêm nào có model hơn hẳn. Model đang quyết định vẫn là bản 1.
+Tối 01/01/2027, lần đầu có model hơn hẳn: bản 2, học với năm feature. Airflow đã mở pull request, xem [bên dưới](#lần-đầu-qua-cổng). Model đang quyết định vẫn là bản 1 cho tới khi bạn merge.
 
 ## Mỗi lần chạy thuộc về một đêm
 
@@ -113,6 +113,37 @@ Airflow chỉ đề xuất, không tự đổi được model. Bạn chưa duy�
 `latest` có mặt vì chạy bù: bù đêm 23/12 vào tháng sau thì model đó đã cũ, không được đề xuất nữa.
 
 Airflow đẩy được nhánh nhờ một khoá riêng, chỉ dùng cho repo gitops. Repo đó không cho ai đẩy thẳng vào `main`, kể cả khoá này và kể cả chủ repo. Muốn thu hồi khoá thì xoá nó ở Settings, Deploy keys của repo gitops. Muốn thay khoá thì chạy `bootstrap/gitops-key.sh`.
+
+## Lần đầu qua cổng
+
+Ba feature thì mười đêm liền không model nào hơn hẳn. Thêm [hai feature về thói quen của thẻ](habits.md) thì qua ngay lần chạy đầu, tối 01/01/2027. Hai model thi cùng đề, 30 ngày từ 03/11 đến 02/12:
+
+| | Bản 1, ba feature | Bản 2, năm feature |
+|---|---|---|
+| Thiệt hại | 1.060 triệu | 951 triệu, đỡ 10,3% |
+| Trong đó tiền mất trộm | 709 triệu | 616 triệu |
+| Khách thật bị hỏi | 15.159 | 11.728 |
+| Khách thật bị chặn | 618 | 798 |
+| Ngưỡng hỏi, ngưỡng chặn | 0,0198 và 0,2771 | 0,0178 và 0,1764 |
+
+Ba thẻ cho thấy model mới khác ở đâu:
+
+| Lần quẹt | Bản 1 | Bản 2 |
+|---|---|---|
+| c02175, kẻ gian: 2.874.000 đ, gấp 15 lần ngày thường, chỗ lạ | 0,017: cho qua | 0,058: hỏi |
+| c02954, khách thật: 9.834.000 đ, gấp 3 lần ngày thường, chỗ quen | 0,135: hỏi | 0,014: cho qua |
+| c01901, kẻ gian: lần quẹt thứ hai, 599.000 đ, tình cờ đúng cửa hàng chủ thẻ vừa ghé hai ngày trước | 0,039: hỏi | 0,005: cho qua |
+
+Thẻ cuối là chỗ bản 2 kém hơn: nó tin chỗ quen, nên lần quẹt thứ ba mới hỏi. Tính chung thì bản 2 vẫn hơn, kể cả trên bốn quãng nó chưa từng học:
+
+| Quãng | Bản 2 đỡ được |
+|---|---|
+| Đợt trộm cuối tháng 12 | 13,0% |
+| Tháng 1 yên | 9,9% |
+| Đợt trộm tháng 2 | 11,5% |
+| Tháng 3 yên | 5,7% |
+
+Ba quãng cuối lấy từ kịch bản của bộ giả lập. Ngoài đời không ai xem trước được.
 
 ## Airflow và Argo Workflows, trên cùng một việc
 

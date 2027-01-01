@@ -62,6 +62,8 @@ def running_model(table: pd.DataFrame, costs: Costs) -> dict[str, float]:
 
 def exam(night: date, model_file: str) -> None:
     table = files.read_table(night, "exam/payments.parquet")
+    # Each sampled answer stands for several payments in both models' scores and costs.
+    table = table.loc[table.index.repeat(table["weight"])].reset_index(drop=True)
     gathered = files.read_json(night, "gathered.json")
     archive = files.read_bytes(model_file)
     model = read_model(archive)

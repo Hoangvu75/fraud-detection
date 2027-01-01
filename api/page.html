@@ -343,7 +343,8 @@
         icon.className = "icon";
         icon.setAttribute("aria-hidden", "true");
         icon.textContent = pair[0];
-        answer.append(icon, document.createTextNode(pair[1]));
+        const label = row.asked_instead ? "Hỏi (đáng lẽ chặn)" : pair[1];
+        answer.append(icon, document.createTextNode(label));
         line.append(answer);
         line.append(cell(row.reply === null ? "" : replies[row.reply]));
         body.append(line);

@@ -44,6 +44,19 @@ def confirmation(payment_id: str, confirmed: bool, at: datetime) -> dict[str, ob
     }
 
 
+def test_asked_instead_uses_the_recorded_limit() -> None:
+    recent = Recent()
+    now = datetime.now(UTC)
+    recent.decision(decision("p1", "ask", now, points=0.28))
+    recent.decision(decision("p2", "ask", now, points=0.27))
+    recent.decision(decision("p3", "block", now, points=0.28))
+    recent.decision(decision("p4", "ask", now, decided_by="rule", points=None))
+    summary = recent.summary(now)
+    for rows in (summary["last"], summary["asked_or_blocked"]):
+        assert [row["asked_instead"] for row in rows] == [True, False, False, False]
+    assert summary["totals"]["ask"] == 3
+
+
 def test_confirmation_before_decision() -> None:
     recent = Recent()
     now = datetime.now(UTC)

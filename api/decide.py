@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from hashlib import sha256
 from typing import Literal
 
 Answer = Literal["pass", "ask", "block"]
@@ -8,6 +9,19 @@ Answer = Literal["pass", "ask", "block"]
 class Limits:
     ask_above: float
     block_above: float
+    ask_one_in: int
+
+    def __post_init__(self) -> None:
+        if self.ask_one_in < 0:
+            raise ValueError("ASK_ONE_IN must be at least 0")
+
+
+def ask_instead(payment_id: str, ask_one_in: int) -> bool:
+    if ask_one_in == 0:
+        return False
+    # The draw must agree across pods and be independent of the simulator's reply.
+    draw = sha256(f"ask instead of block:{payment_id}".encode()).digest()
+    return int.from_bytes(draw, "big") % ask_one_in == 0
 
 
 def by_points(points: float, limits: Limits) -> Answer:

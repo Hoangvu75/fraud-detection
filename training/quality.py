@@ -8,7 +8,15 @@ import files
 from split import VIETNAM, split_for
 
 
-def problems(table: pd.DataFrame, start: datetime, end: datetime) -> list[str]:
+def problems(
+    table: pd.DataFrame,
+    start: datetime,
+    end: datetime,
+    *,
+    expected: float,
+    asked_instead: int,
+    blocked_unknown: int,
+) -> list[str]:
     issues: list[str] = []
     table = table.reset_index(drop=True)
     days = None
@@ -36,6 +44,14 @@ def problems(table: pd.DataFrame, start: datetime, end: datetime) -> list[str]:
             "amount_now": pa.Column(checks=total if "amount" in table else None),
             "amount": pa.Column(checks=positive),
             "fraud": pa.Column(),
+            "weight": pa.Column(
+                checks=[
+                    pa.Check(
+                        pd.api.types.is_integer_dtype, error="weight must be an integer"
+                    ),
+                    positive,
+                ]
+            ),
         },
         strict=True,
     )
@@ -66,16 +82,32 @@ def problems(table: pd.DataFrame, start: datetime, end: datetime) -> list[str]:
                 f"for example {same['failure_case'].iloc[0]}."
             )
 
+    if expected >= 20 and not expected / 2 <= asked_instead <= 2 * expected:
+        issues.append(
+            f"Asked instead of blocking {asked_instead} times, expected about {expected:g}."
+        )
+    shares = pd.Series(dtype=float)
+    if (
+        "fraud" in table
+        and "weight" in table
+        and pd.api.types.is_integer_dtype(table["weight"])
+    ):
+        weights = table["weight"]
+        frauds = weights.where(table["fraud"], 0)
+        total_frauds = int(frauds.sum())
+        if blocked_unknown > 0.05 * total_frauds:
+            issues.append(
+                f"{blocked_unknown} payments were blocked without sampling, "
+                f"more than 5% of {total_frauds} weighted frauds."
+            )
+        if days is not None:
+            shares = frauds.groupby(days).sum() / weights.groupby(days).sum()
+
     if days is None:
         return issues
     period_days = pd.date_range(start, end, inclusive="left").date
     counts = days.value_counts().reindex(period_days)
     median = counts.median()
-    shares = (
-        table["fraud"].groupby(days).mean()
-        if "fraud" in table
-        else pd.Series(dtype=float)
-    )
     for day, count in counts.items():
         if pd.isna(count):
             issues.append(f"{day}: missing day, 0 payments.")
@@ -91,9 +123,17 @@ def problems(table: pd.DataFrame, start: datetime, end: datetime) -> list[str]:
 
 def check(night: date) -> None:
     failed = False
+    gathered = files.read_json(night, "gathered.json")
     for name, start, end in split_for(night).periods():
         table = files.read_table(night, f"{name}/payments.parquet")
-        for issue in problems(table, start, end):
+        for issue in problems(
+            table,
+            start,
+            end,
+            expected=gathered[f"{name}_expected_asked_instead"],
+            asked_instead=gathered[f"{name}_asked_instead"],
+            blocked_unknown=gathered[f"{name}_blocked_unknown"],
+        ):
             print(f"{name}: {issue}")
             failed = True
     if failed:

@@ -48,12 +48,12 @@ with DAG(
     gather = step(
         "gather",
         ["gather.py", NIGHT],
-        "Gom giao dịch và những khiếu nại đã về tới đêm này, rồi cất thành hai bảng: một để học, một để thi.",
+        "Lập bảng học và bảng thi từ giao dịch, khiếu nại và câu trả lời của chủ thẻ.",
     )
     check = step(
         "check",
         ["quality.py", NIGHT],
-        "Dừng ở đây nếu dữ liệu lạ: thiếu ngày, số lần quẹt tụt hẳn, hoặc có ngày gần như không có khiếu nại.",
+        "Dừng nếu dữ liệu bất thường, tỉ lệ hỏi thay vì chặn lệch nhiều hoặc thiếu quá nhiều đáp án.",
     )
     train = SageMakerTrainingOperator(
         task_id="train",

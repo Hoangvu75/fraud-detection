@@ -22,6 +22,7 @@ def payments() -> pd.DataFrame:
             "amount_now": [10, 20, 6_000_020, 13_000_020],
             "amount": [10, 10, 6_000_000, 7_000_000],
             "fraud": [False, True, False, True],
+            "weight": 1,
         }
     )
 
@@ -79,8 +80,12 @@ def test_missing_running_feature_names_the_column(
         exam.running_model(payments().drop(columns="amount_now"), Costs())
 
 
+@pytest.mark.parametrize("weight", [1, 20])
 def test_exam_logs_the_archived_model_without_registration(
-    running: None, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    running: None,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    weight: int,
 ) -> None:
     night = date(2026, 12, 30)
     address = "s3://another-bucket/output/model.tar.gz"
@@ -91,7 +96,9 @@ def test_exam_logs_the_archived_model_without_registration(
     new = archive(FEATURES)
     files.read_bytes.side_effect = [new, archive(["amount"])]
     files.read_json.return_value = gathered
-    files.read_table.return_value = payments()
+    table = payments()
+    table.loc[3, "weight"] = weight
+    files.read_table.return_value = table
     monkeypatch.setattr(exam, "files", files)
     monkeypatch.setattr(exam, "mlflow", mlflow)
     monkeypatch.setenv("MLFLOW_TRACKING_URI", "http://mlflow")
@@ -120,9 +127,11 @@ def test_exam_logs_the_archived_model_without_registration(
     assert params["running_version"] == 7
     assert artifacts == {"model.tar.gz": new}
     metrics = mlflow.log_metrics.call_args.args[0]
-    assert metrics["running_loss_million"] == pytest.approx(0.730001)
+    running_loss = 0.7 * weight + 0.030001
+    assert metrics["frauds"] == weight + 1
+    assert metrics["running_loss_million"] == pytest.approx(running_loss)
     assert metrics["better_percent"] == pytest.approx(
-        100 * (1 - metrics["loss_million"] / 0.730001)
+        100 * (1 - metrics["loss_million"] / running_loss)
     )
     assert saved.call_args.args[:2] == (night, "result.json")
     result = json.loads(saved.call_args.args[2])
@@ -130,7 +139,7 @@ def test_exam_logs_the_archived_model_without_registration(
     assert result["new"]["loss_million"] == metrics["loss_million"]
     assert result["new"]["ask_above"] == params["ask_above"]
     assert result["new"]["block_above"] == params["block_above"]
-    assert result["worth"] is (metrics["loss_million"] <= 0.97 * 0.730001)
+    assert result["worth"] is (metrics["loss_million"] <= 0.97 * running_loss)
     assert result["better_percent"] == metrics["better_percent"]
     assert result["running"] == pytest.approx(
         {
@@ -139,11 +148,12 @@ def test_exam_logs_the_archived_model_without_registration(
             "block_above": 1.0,
             "honest_asked": 2,
             "honest_blocked": 0,
-            "stolen_million": 0.700001,
-            "loss_million": 0.730001,
+            "stolen_million": 0.7 * weight + 0.000001,
+            "loss_million": running_loss,
         }
     )
     assert mlflow.log_text.call_args.args[1] == "thresholds.html"
+    assert f'"payments": {weight + 3},' in mlflow.log_text.call_args.args[0]
     logged = mlflow.lightgbm.log_model.call_args
     assert logged.args[0].feature_name() == FEATURES
     assert "registered_model_name" not in logged.kwargs

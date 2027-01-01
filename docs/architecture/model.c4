@@ -86,14 +86,14 @@ model {
 
     airflow = service 'Airflow' {
       #running
-      description 'Hiện một DAG thử với hai bước: đếm số dòng, rồi train. Từ Phase 5 thì chạy mỗi đêm.'
+      description 'Mỗi đêm lúc 02:00 chạy DAG nightly: gom dữ liệu, kiểm tra, train, thi. Mỗi lần chạy thuộc về một đêm và chỉ dùng những gì đã biết tới đêm đó.'
       icon tech:airflow
       link http://airflow.localhost
     }
 
     mlflow = service 'MLflow' {
       #running
-      description 'Điểm của mỗi lần train và nơi đăng ký model. Hiện có điểm của bốn luật tay, hai lần train bằng tay từ máy của bạn, trang chọn hai ngưỡng, và model fraud bản 1 đã đăng ký.'
+      description 'Điểm của mỗi lần train và nơi đăng ký model. Mỗi đêm thêm một dòng điểm, kèm trang chọn hai ngưỡng. Model đang dùng là fraud bản 1, train bằng tay ngày 31/12.'
       link http://mlflow.localhost
     }
 
@@ -224,7 +224,7 @@ model {
 
     training = service 'SageMaker Training' {
       #running
-      description 'Chạy một container để train, rồi dừng. Bản thử.'
+      description 'Mỗi đêm chạy một container để học model, rồi dừng. Mất khoảng 5 giây.'
       technology 'SageMaker'
       icon aws:sage-maker
     }
@@ -268,7 +268,10 @@ model {
   eks.flink .running aws.s3.checkpoints 'lưu trạng thái'
   eks.flink_decisions .running aws.s3.lake 'câu trả lời và xác nhận, mỗi 5 phút'
   eks.airflow .running aws.training 'gọi train, chờ xong'
-  aws.s3.lake .running aws.training 'đọc dữ liệu, bản thử'
+  eks.airflow .running aws.s3.lake 'gom thành bảng học và bảng thi của đêm đó'
+  aws.s3.lake .running aws.training 'bảng học'
+  aws.training .running aws.s3.lake 'file model của đêm đó'
+  eks.airflow .running eks.mlflow 'điểm thi và model của đêm đó'
   eks.airflow .running aws.rds 'database của Airflow'
   eks.mlflow .running aws.rds 'điểm số'
   eks.mlflow .running aws.s3.models 'file model'
@@ -330,7 +333,7 @@ model {
   eks.api .running aws.kafka.payments 'từng lần quẹt'
   eks.api .running aws.kafka.decisions 'câu trả lời'
   eks.api .running aws.kafka.confirmations 'chủ thẻ xác nhận hay không'
-  aws.training .planned eks.mlflow 'ghi điểm và model'
+  eks.airflow .planned github.gitops 'mở pull request khi model mới tốt hơn'
   aws.s3.models .running aws.endpoint 'file model được chọn qua pull request'
   eks.mlflow .running aws.endpoint 'model được chọn qua pull request, bạn duyệt'
   eks.sagemaker .running aws.endpoint 'tạo endpoint'

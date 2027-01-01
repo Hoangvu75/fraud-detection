@@ -34,7 +34,7 @@ views {
     group 'Cất số liệu' {
       include aws.dynamodb, aws.s3.lake
     }
-    group 'Train, sau này mỗi đêm' {
+    group 'Train mỗi đêm' {
       include eks.airflow, aws.training, eks.mlflow
     }
 
@@ -110,22 +110,31 @@ views {
     title 'Train model'
     order 3
     description '''
-      Airflow gọi một lần train, rồi model được chọn qua pull request.
+      Mỗi đêm Airflow cho học một model mới và cho nó thi. Model được đem dùng qua pull request.
       Đang chạy: màu thường, nét liền.
       Chưa có: màu xám, viền đứt, mờ. Mô tả ghi phase, ví dụ Phase 7.
     '''
 
+    eks.airflow -[running]-> aws.s3.lake 'gom thành bảng học và bảng thi, rồi kiểm tra' {
+      notes 'Hai bước gather và check. Đêm 01/01/2027 học từ 01/09 đến 04/10 và thi từ 03/11 đến 02/12, chỉ với những khiếu nại đã về tới đêm đó. Dữ liệu lạ thì dừng ở đây.'
+    }
     eks.airflow -[running]-> aws.training 'gọi train, chờ xong' {
-      notes 'Bản thử. DAG hiện có hai bước: đếm số dòng, rồi train. Từ Phase 5 thì chạy mỗi đêm.'
+      notes 'Bước train. SageMaker dựng một container, học xong thì bỏ.'
     }
-    aws.s3.lake -[running]-> aws.training 'đọc dữ liệu, bản thử' {
-      notes 'Bản thử. SageMaker Training đọc dữ liệu từ fraud-lake, rồi container dừng.'
+    aws.s3.lake -[running]-> aws.training 'bảng học' {
+      notes 'Đêm 01/01/2027: 344.982 giao dịch, trong đó 2.922 vụ trộm.'
     }
-    aws.training -[planned]-> eks.mlflow 'ghi điểm và model' {
-      notes 'Chưa có, Phase 5. Model fraud bản 1 trong MLflow được train bằng tay từ máy của bạn, bằng cùng một file learn.py. Số để học lấy qua Feast từ S3.'
+    aws.training -[running]-> aws.s3.lake 'file model' {
+      notes 'Cùng một đêm thì học lại bao nhiêu lần cũng ra đúng một file.'
+    }
+    eks.airflow -[running]-> eks.mlflow 'điểm thi và model' {
+      notes 'Bước exam. Model đoán bảng thi, chọn hai ngưỡng rẻ nhất, rồi ghi tất cả vào MLflow.'
+    }
+    eks.airflow -[planned]-> github.gitops 'mở pull request' {
+      notes 'Chưa có, phần sau của Phase 5. Chỉ mở khi model mới tốt hơn model đang dùng.'
     }
     engineer -[running]-> github.gitops 'duyệt pull request' {
-      notes 'Bạn duyệt pull request chọn bản model và hai ngưỡng. Từ Phase 5 thì pull request tự mở.'
+      notes 'Bạn duyệt pull request chọn bản model và hai ngưỡng.'
     }
     eks.mlflow -[running]-> aws.endpoint 'model được chọn' {
       notes 'Argo CD áp dụng, bộ điều khiển SageMaker dựng endpoint mới bên cạnh endpoint cũ. API chỉ chuyển sang khi model mới đã trả lời được.'

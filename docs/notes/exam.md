@@ -88,13 +88,6 @@ Ta chọn ngưỡng theo tiền, tức là coi điểm như xác suất, nên v�
 
 ## Chạy lại
 
-Trong WSL, ở thư mục `~/work/fraud-detection/training`. Lệnh này train bản mới nhất; hai bảng về model đầu tiên ở trên là kết quả cũ, còn lưu trong MLflow.
-
-```sh
-source ../../fraud-detection-terraform/floci/env.sh
-export MLFLOW_TRACKING_URI=http://mlflow.localhost
-uv run python rules.py   # các luật tay
-uv run python model.py   # train và chấm model
-```
+Từ 01/01/2027, Airflow làm việc này mỗi đêm, xem [nightly.md](nightly.md). Đêm 30/12/2026 dùng đúng đề thi ở trên và cho ra đúng model bản 1. Các luật tay và model đầu tiên là kết quả cũ, còn lưu trong MLflow.
 
 Kết quả nằm ở http://mlflow.localhost, thí nghiệm `fraud`. Mỗi lần chạy ghi cả mã phiên bản (snapshot) của ba bảng dữ liệu, nên sau này đọc lại được đúng dữ liệu hôm đó.

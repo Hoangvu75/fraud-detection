@@ -7,6 +7,7 @@ Kafka, Flink, Feast, Airflow and SageMaker run on one computer, on an emulated A
 > Flink counts them within seconds. The first model catches 2.6 times as many frauds as the rule "block above
 > 5 million VND", with fewer honest customers blocked. Since 1 January 2027 every
 > payment asks it, and gets its answer in about 20 ms: pass, ask the card holder, or block.
+> Every night Airflow trains a new model and examines it; none has replaced the first one yet.
 > The [plan](docs/PLAN.md) and the [notes](docs/notes/) are in Vietnamese.
 >
 > A learning project. The payments are simulated, so its scores say nothing about real fraud.

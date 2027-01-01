@@ -196,6 +196,10 @@ Mỗi đêm: gom đáp án mới về, tạo dữ liệu train, kiểm tra, trai
 
 **Bạn học:** Airflow so với Argo Workflows trên cùng một việc, chạy bù ngày cũ, và vì sao không được train trên những ngày chưa đủ đáp án.
 
+**Đã làm (01/01/2027):** mỗi đêm lúc 02:00, DAG `nightly` gom dữ liệu, kiểm tra, train trên SageMaker và cho model thi. Chạy bù được đêm cũ, và mỗi đêm chỉ dùng những gì đã biết tới đêm đó, xem [nightly.md](notes/nightly.md).
+
+**Còn lại:** so model mới với model đang dùng rồi tự mở pull request, và một DAG gom file nhỏ trong kho Iceberg.
+
 ### Phase 6. Kẻ gian đổi cách làm
 
 Phần hay nhất. Bộ giả lập đổi chiến thuật giữa chừng, model tụt điểm thật, và ta phải nhận ra khi đáp án còn chưa về.

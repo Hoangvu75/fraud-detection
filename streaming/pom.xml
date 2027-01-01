@@ -12,6 +12,8 @@
     <maven.compiler.release>17</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <flink.version>2.2.2</flink.version>
+    <!-- Kryo copies Iceberg's column bounds between Flink operators as ByteBuffers. -->
+    <argLine>--add-opens=java.base/java.nio=ALL-UNNAMED</argLine>
   </properties>
 
   <dependencies>

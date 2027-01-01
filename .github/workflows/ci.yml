@@ -39,18 +39,18 @@ jobs:
           uv sync --frozen
           uv run --frozen mypy --strict --ignore-missing-imports --scripts-are-modules *.py train serve tests
           uv run --frozen pytest -q
-      - name: Import the nightly DAG
+      - name: Import the nightly and compact DAGs
         run: |
           uv venv --python 3.12
           uv pip install --constraint https://raw.githubusercontent.com/apache/airflow/constraints-3.4.1/constraints-3.12.txt \
             apache-airflow==3.4.1 apache-airflow-providers-amazon==9.42.0 apache-airflow-providers-cncf-kubernetes==12.0.0
-          uv run python dags/nightly.py
+          PYTHONPATH=dags uv run python -c 'import nightly, compact'
       - working-directory: api
         run: |
           uv sync --frozen
           uv run --frozen mypy --strict --ignore-missing-imports decide.py app.py events.py recent.py
           uv run --frozen pytest -q
-      - run: shellcheck history.sh streaming/build.sh
+      - run: shellcheck history.sh streaming/build.sh streaming/compact
 
   java:
     runs-on: ubuntu-latest

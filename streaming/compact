@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Leave room for Flink's network buffers, native libraries and threads under the pod limit.
+exec java -Xmx768m -XX:MaxDirectMemorySize=256m -XX:ActiveProcessorCount=2 \
+  -Djava.io.tmpdir=/tmp -Duser.home=/tmp \
+  --add-opens=java.base/java.{lang,lang.reflect,net,io,nio,text,time,util}=ALL-UNNAMED \
+  --add-opens=java.base/java.util.concurrent{,.atomic,.locks}=ALL-UNNAMED \
+  --add-opens=java.base/sun.nio.ch=ALL-UNNAMED \
+  -cp '/opt/flink/lib/*:/opt/flink/usrlib/streaming.jar' fraud.Compact "$@"

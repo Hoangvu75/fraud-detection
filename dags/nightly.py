@@ -75,7 +75,9 @@ with DAG(
         doc_md="SageMaker học model từ bảng học.",
         aws_conn_id=None,
         check_interval=5,
-        print_log=True,
+        # Printing needs the list of status changes, which the emulator does not return. The log of
+        # the job is in CloudWatch, group /aws/sagemaker/TrainingJobs.
+        print_log=False,
         config={
             "TrainingJobName": f"fraud-{NIGHT}",
             "RoleArn": "arn:aws:iam::000000000000:role/fraud-training",

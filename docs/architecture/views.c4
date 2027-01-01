@@ -18,6 +18,10 @@ views {
     order 1
     description '''
       Các phần được xếp theo việc nó làm. Bấm vào một ô để xem nó là gì và nối với đâu.
+      Ba luồng chạy vào ba lúc khác nhau, nên mỗi luồng có số thứ tự riêng:
+      Số 1 đến 17: một lần quẹt thẻ. Xanh dương là lúc khách đang chờ, xanh lá là ghi và đếm. Cùng số với biểu đồ "Một lần quẹt thẻ", bấm nút trên nhãn số 1 để mở.
+      Khiếu nại 1, 2: màu đỏ, nhiều ngày sau lần quẹt.
+      Đêm 1 đến 8: màu tím, mỗi đêm lúc 02:00. Cùng số với biểu đồ "Train model". Bước 6 và 7 là mở và duyệt pull request trên GitHub, không có trong hình này.
       Đang chạy: màu thường, nét liền.
       Chạy tay: màu hổ phách, nét đứt. Việc chạy được, nhưng bạn tự làm.
       Chưa có: màu xám, viền đứt, mờ. Mô tả ghi phase, ví dụ Phase 7.
@@ -42,6 +46,101 @@ views {
     exclude eks, aws, aws.kafka, aws.s3
     exclude customer
     exclude eks.simulator -> aws.kafka.payments
+
+    // Answering one payment: the numbers are those of the view payment
+    include eks.simulator -> eks.api with {
+      title '1. quẹt thẻ, 5. nhận trả lời, 12. xác nhận nếu bị hỏi'
+      color sky
+      navigateTo payment
+    }
+    include eks.api -> aws.dynamodb with {
+      title '2. lấy số mới nhất'
+      color sky
+    }
+    include eks.api -> aws.endpoint with {
+      title '3. xin điểm, 4. nhận điểm'
+      color sky
+    }
+    // Writing down and counting, after the answer
+    include eks.api -> aws.kafka.payments with {
+      title '6. từng lần quẹt'
+      color green
+    }
+    include eks.api -> aws.kafka.decisions with {
+      title '7. câu trả lời'
+      color green
+    }
+    include aws.kafka.payments -> eks.flink with {
+      title '8. đọc từng giao dịch'
+      color green
+    }
+    include eks.flink -> aws.kafka.counts with {
+      title '9. số lần, tổng tiền trong 1 giờ'
+      color green
+    }
+    include aws.kafka.counts -> eks.push with {
+      title '10. đọc kết quả'
+      color green
+    }
+    include eks.push -> aws.dynamodb with {
+      title '11. ghi đè số mới nhất'
+      color green
+    }
+    include eks.api -> aws.kafka.confirmations with {
+      title '13. chủ thẻ xác nhận hay không'
+      color green
+    }
+    include aws.kafka.decisions -> eks.flink_decisions with {
+      title '14. đọc câu trả lời'
+      color green
+    }
+    include aws.kafka.confirmations -> eks.flink_decisions with {
+      title '15. đọc xác nhận'
+      color green
+    }
+    include eks.flink -> aws.s3.lake with {
+      title '16. cất lại, mỗi 5 phút (cả khiếu nại)'
+      color green
+    }
+    include eks.flink_decisions -> aws.s3.lake with {
+      title '17. cất lại, mỗi 5 phút'
+      color green
+    }
+    // Complaints, days later
+    include eks.simulator -> aws.kafka.complaints with {
+      title 'Khiếu nại 1. báo bị trộm, nhiều ngày sau'
+      color red
+    }
+    include aws.kafka.complaints -> eks.flink with {
+      title 'Khiếu nại 2. đọc khiếu nại'
+      color red
+    }
+    // Every night: the numbers are those of the view training
+    include eks.airflow -> aws.s3.lake with {
+      title 'Đêm 1. gom bảng học và bảng thi'
+      color indigo
+      navigateTo training
+    }
+    include eks.airflow -> aws.training with {
+      title 'Đêm 2. gọi train, chờ xong'
+      color indigo
+    }
+    include aws.s3.lake -> aws.training with {
+      title 'Đêm 3. bảng học'
+      color indigo
+    }
+    include aws.training -> aws.s3.lake with {
+      title 'Đêm 4. file model'
+      color indigo
+    }
+    include eks.airflow -> eks.mlflow with {
+      title 'Đêm 5. điểm thi và model'
+      color indigo
+    }
+    include eks.mlflow -> aws.endpoint with {
+      title 'Đêm 8. model được chọn, sau khi bạn duyệt'
+      color indigo
+    }
 
     autoLayout LeftRight 110 50
   }
@@ -80,29 +179,35 @@ views {
     eks.api -[running]-> aws.kafka.decisions 'câu trả lời' {
       notes 'Đang chạy. API trả lời trước, rồi mới ghi câu trả lời cùng các số model đã nhìn thấy.'
     }
-    eks.simulator -[running]-> eks.api 'chủ thẻ trả lời' {
-      notes 'Chỉ khi bị hỏi. Khách thật xác nhận 95%, kẻ trộm 10%.'
-    }
-    eks.api -[running]-> aws.kafka.confirmations 'chủ thẻ xác nhận hay không' {
-      notes 'Đang chạy. API ghi chủ thẻ có xác nhận hay không.'
-    }
     aws.kafka.payments -[running]-> eks.flink 'đọc từng giao dịch' {
       notes 'Đang chạy. Flink đọc từng giao dịch.'
     }
     eks.flink -[running]-> aws.kafka.counts 'số lần, tổng tiền trong 1 giờ' {
       notes 'Đang chạy. Với thẻ c01901, Flink đếm 5 lần mua và 4.183.000 đ trong 1 giờ qua. Số này phục vụ lần quẹt sau.'
     }
-    eks.flink -[running]-> aws.s3.lake 'cất lại để train sau này' {
-      notes 'Đang chạy. Việc này xảy ra mỗi 5 phút. Không ai chờ bước này.'
-    }
-    eks.flink_decisions -[running]-> aws.s3.lake 'cất câu trả lời' {
-      notes 'Đang chạy. Job này cất câu trả lời và xác nhận mỗi 5 phút. Không ai chờ bước này.'
-    }
     aws.kafka.counts -[running]-> eks.push 'đọc kết quả' {
       notes 'Đang chạy. push.py đọc kết quả từ Kafka.'
     }
     eks.push -[running]-> aws.dynamodb 'ghi đè số mới nhất' {
       notes 'Đang chạy. push.py gọi thư viện Feast để ghi đè số mới nhất vào DynamoDB. DynamoDB giữ 5 lần và 4.183.000 đ.'
+    }
+    eks.simulator -[running]-> eks.api 'chủ thẻ trả lời' {
+      notes 'Chỉ khi bị hỏi, sau 5 đến 40 giây. Khách thật xác nhận 95%, kẻ trộm 10%.'
+    }
+    eks.api -[running]-> aws.kafka.confirmations 'chủ thẻ xác nhận hay không' {
+      notes 'Đang chạy. API ghi chủ thẻ có xác nhận hay không.'
+    }
+    aws.kafka.decisions -[running]-> eks.flink_decisions 'đọc câu trả lời' {
+      notes 'Đang chạy. Một job Flink riêng đọc câu trả lời của API.'
+    }
+    aws.kafka.confirmations -[running]-> eks.flink_decisions 'đọc xác nhận' {
+      notes 'Đang chạy. Cùng job đó đọc xác nhận của chủ thẻ.'
+    }
+    eks.flink -[running]-> aws.s3.lake 'cất lại để train sau này' {
+      notes 'Đang chạy. Việc này xảy ra mỗi 5 phút. Không ai chờ bước này.'
+    }
+    eks.flink_decisions -[running]-> aws.s3.lake 'cất câu trả lời' {
+      notes 'Đang chạy. Job này cất câu trả lời và xác nhận mỗi 5 phút. Không ai chờ bước này.'
     }
   }
 

@@ -213,9 +213,11 @@ Phần hay nhất. Bộ giả lập đổi chiến thuật giữa chừng, model
 - Giao dịch đã chặn thì không ai biết nó có gian lận thật không. Train lại chỉ trên phần được cho qua thì model dần mù đúng chỗ nó từng giỏi.
 - Giao dịch qua được xác minh chưa chắc là của khách thật. Nếu sau đó có khiếu nại thì đáp án theo khiếu nại, không theo OTP.
 - Cách chữa: cứ 20 giao dịch đáng lẽ bị chặn thì hỏi chủ thẻ 1 lần, chọn ngẫu nhiên, để lấy đáp án. Tốn bao nhiêu tiền, đáng không? Ta đo được cả hai.
+- Nhận ra kẻ gian đổi cách làm khi khiếu nại chưa về đủ: canh dữ liệu đầu vào không thấy, canh câu trả lời của chủ thẻ và khiếu nại sớm thì thấy.
+- Chuông reo rồi thì làm gì: hỏi nhiều hơn, hay tìm cửa hàng mà các thẻ bị trộm từng quẹt chung.
 - Chạy model mới trong bóng tối, so với model cũ trên cùng giao dịch, rồi mới đổi.
 
-**Đã xong (01/01/2027):** ba gạch đầu dòng đầu tiên, xem [blind.md](notes/blind.md). **Còn lại:** kẻ gian đổi cách làm, và chạy model mới trong bóng tối.
+**Đã xong (01/01/2027):** ba gạch đầu dòng đầu tiên, xem [blind.md](notes/blind.md). DAG `watch` có hai chuông báo sớm, xem [early.md](notes/early.md). **Còn lại:** phản ứng khi chuông reo, và chạy model mới trong bóng tối.
 
 ### Phase 7. Theo dõi và sự cố
 

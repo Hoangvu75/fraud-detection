@@ -86,14 +86,14 @@ model {
 
     airflow = service 'Airflow' {
       #running
-      description 'Mỗi đêm lúc 02:00 chạy DAG nightly: gom dữ liệu, kiểm tra, train, cho thi cùng đề với model đang dùng. Đỡ thiệt hại ít nhất 3% thì mở pull request. Mỗi lần chạy thuộc về một đêm và chỉ dùng những gì đã biết tới đêm đó. Lúc 03:00 chạy DAG compact: gom các file nhỏ trong fraud-lake.'
+      description 'Mỗi đêm lúc 02:00 chạy DAG nightly: gom dữ liệu, kiểm tra, train, cho thi cùng đề với model đang dùng. Đỡ thiệt hại ít nhất 3% thì mở pull request. Mỗi lần chạy thuộc về một đêm và chỉ dùng những gì đã biết tới đêm đó. Lúc 01:00 chạy DAG watch: hai chuông báo sớm khi kẻ gian đông lên, không cần chờ đủ khiếu nại. Lúc 03:00 chạy DAG compact: gom các file nhỏ trong fraud-lake.'
       icon tech:airflow
       link http://airflow.localhost
     }
 
     mlflow = service 'MLflow' {
       #running
-      description 'Điểm của mỗi lần train và nơi đăng ký model. Mỗi đêm thêm một dòng điểm, kèm trang chọn hai ngưỡng. Model đang dùng là fraud bản 1, train bằng tay ngày 31/12.'
+      description 'Điểm của mỗi lần train và nơi đăng ký model. Mỗi đêm thêm một dòng điểm, kèm trang chọn hai ngưỡng, và một trang biểu đồ của hai chuông báo sớm. Model đang dùng là fraud bản 1, train bằng tay ngày 31/12.'
       link http://mlflow.localhost
     }
 

@@ -86,7 +86,7 @@ model {
 
     airflow = service 'Airflow' {
       #running
-      description 'Mỗi đêm lúc 02:00 chạy DAG nightly: gom dữ liệu, kiểm tra, train, cho thi cùng đề với model đang dùng. Đỡ thiệt hại ít nhất 3% thì mở pull request. Mỗi lần chạy thuộc về một đêm và chỉ dùng những gì đã biết tới đêm đó.'
+      description 'Mỗi đêm lúc 02:00 chạy DAG nightly: gom dữ liệu, kiểm tra, train, cho thi cùng đề với model đang dùng. Đỡ thiệt hại ít nhất 3% thì mở pull request. Mỗi lần chạy thuộc về một đêm và chỉ dùng những gì đã biết tới đêm đó. Lúc 03:00 chạy DAG compact: gom các file nhỏ trong fraud-lake.'
       icon tech:airflow
       link http://airflow.localhost
     }
@@ -202,7 +202,7 @@ model {
 
       lake = bucket 'S3: fraud-lake' {
         #running
-        description 'Bảng Iceberg giữ toàn bộ lịch sử, dùng để train. Trước 30/12 nạp một lần; từ đó Flink ghi giao dịch, khiếu nại và kết quả đếm, còn job cất câu trả lời ghi decisions và confirmations.'
+        description 'Bảng Iceberg giữ toàn bộ lịch sử, dùng để train. Trước 30/12 nạp một lần; từ đó Flink ghi giao dịch, khiếu nại và kết quả đếm, còn job cất câu trả lời ghi decisions và confirmations. Mỗi đêm các file nhỏ được gom thành một file lớn.'
         technology 'S3'
         icon aws:simple-storage-service
       }

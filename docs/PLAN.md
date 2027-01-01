@@ -52,7 +52,7 @@ Tự viết bộ giả lập, vì dữ liệu thẻ thật không ai công bố.
 - **Flink:** chương trình chạy mãi, đọc sổ đó và luôn giữ sẵn các con số như "thẻ A mua mấy lần trong 1 giờ qua". Chết giữa chừng thì chạy tiếp từ chỗ dở, không đếm sót hay đếm đúp trong trạng thái của nó.
 - **Airflow:** người lập lịch cho việc theo mẻ, như train mỗi đêm. Cùng vai với Argo Workflows, nhưng là cái tên phổ biến nhất trong nghề dữ liệu.
 - **DynamoDB:** kho feature mới nhất để API hỏi. Vai của PostgreSQL ở project trước.
-- **Iceberg:** bảng dữ liệu trên S3 có lịch sử. "Cho tôi bảng này đúng như lúc train version 5" là một câu lệnh. Vai của DVC ở project trước.
+- **Iceberg:** bảng dữ liệu trên S3 có lịch sử. Xem lại được bảng của một thời điểm trước, trong 7 ngày. Dữ liệu đã dùng để train thì được chép ra một bản riêng, giữ mãi ([lake.md](notes/lake.md)). Vai của DVC ở project trước.
 - **SageMaker:** AWS chạy hộ việc train và phục vụ model.
 
 ### Công cụ cũ đi đâu
@@ -200,7 +200,9 @@ Mỗi đêm: gom đáp án mới về, tạo dữ liệu train, kiểm tra, trai
 
 Model mới và model đang dùng thi cùng một đề. Đỡ thiệt hại ít nhất 3% thì Airflow mở pull request, bạn duyệt.
 
-**Còn lại:** một DAG gom file nhỏ trong kho Iceberg.
+Mỗi đêm lúc 03:00, DAG `compact` gom các file nhỏ trong kho Iceberg, xem [lake.md](notes/lake.md).
+
+**Phase 5 đã xong.**
 
 ### Phase 6. Kẻ gian đổi cách làm
 
@@ -217,6 +219,8 @@ Phần hay nhất. Bộ giả lập đổi chiến thuật giữa chừng, model
 
 ### Phase 7. Theo dõi và sự cố
 
+Trước hết là trace: mỗi lần quẹt thẻ thấy được DynamoDB, model và Kafka mất bao lâu, và vì sao lần đó phải dùng luật tay. OpenTelemetry tạo trace, Tempo lưu, xem trong Grafana. Mã trace được ghi vào topic `decisions`, để từ một giao dịch bị chặn mở được cả điểm của model lẫn trace.
+
 Cảnh báo tính bằng phút: tỉ lệ chặn, phân bố điểm, Flink trễ bao lâu, feature cũ bao nhiêu giây. Sau đó là hai sự cố ẩn, bạn tìm nguyên nhân từ triệu chứng.
 
 ### Phase 8. LocalStack, và AWS thật nếu bạn muốn
@@ -232,7 +236,7 @@ Chạy cùng bộ Terraform trên LocalStack. Dựng lại phần train bằng S
 | Flink khởi động lại thì đọc Kafka từ đầu, nên mỗi giao dịch bị ghi vào kho hai lần (gặp thật ở Phase 0) | Đã xử lý bằng Flink operator: giết cả hai pod thì job chạy tiếp từ checkpoint, số dòng không đổi. Thử lại với bảng Iceberg ngày 30/12: giết Flink, bộ giả lập và `push.py` cùng lúc, không giao dịch nào thiếu hay trùng |
 | Topic `card_1h` có hai phần (partition) và Flink ghi không kèm khóa, nên kết quả của cùng một thẻ nằm ở cả hai phần và có thể được đọc sai thứ tự. Đo thật: 2 trên 3.746 thẻ trong Feast giữ số cũ | Đã sửa: Flink ghi kèm khóa là mã thẻ. So lại toàn bộ 3.581 thẻ, không thẻ nào sai |
 | Vài thư viện (DuckDB, PyArrow, pyiceberg) không đọc địa chỉ của Floci mà hỏi thẳng AWS thật (bị từ chối vì key giả) | Khai báo địa chỉ và vùng ở từng nơi dùng. Feast đọc lịch sử từ bảng Iceberg, địa chỉ nằm trong biến `PYICEBERG_CATALOG__FRAUD__S3__ENDPOINT` |
-| Mỗi 5 phút Flink ghi thêm file nhỏ vào S3, nên sau vài tuần đọc sẽ chậm dần | Phase 5: một DAG gom file nhỏ và bỏ phiên bản cũ mỗi đêm |
+| Mỗi 5 phút Flink ghi thêm file nhỏ vào S3, nên sau vài tuần đọc sẽ chậm dần. Đo thật: 0,06 giây thành 10,9 giây sau một tháng | Đã xử lý: DAG `compact` gom file nhỏ và bỏ phiên bản cũ mỗi đêm |
 | Flink SQL không cho trộn cửa sổ 1 giờ và 7 ngày trong một câu khi chạy liên tục | Mỗi độ dài một câu. Nếu quá vướng thì viết phần đó bằng Java, vẫn một code cho hai cách chạy |
 | Floci mới ra đời tháng 2/2026 và đổi nhanh | Ghim phiên bản. Kafka và Kubernetes bên trong là đồ thật, nên nếu cần có thể chạy chúng không qua Floci |
 | Floci cần quyền điều khiển Docker trên máy | Chỉ mở cổng cho máy này, dùng image ghim theo digest |

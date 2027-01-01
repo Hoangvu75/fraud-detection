@@ -9,7 +9,7 @@
 | **API quyết định** | http://decision.localhost | Khách đang quẹt và câu trả lời, kèm chỗ quẹt thử một thẻ. Giải thích ở [decision.md](decision.md) | Không |
 | MLflow | http://mlflow.localhost | Các lần train và model đã đăng ký | Không |
 | Feast | http://feast.localhost | Danh sách feature, và mỗi feature lấy từ đâu | Không |
-| Airflow | http://airflow.localhost | DAG `nightly`: mỗi cột là một đêm, mỗi ô là một bước. Giải thích ở [nightly.md](nightly.md) | `admin`, lệnh 3 |
+| Airflow | http://airflow.localhost | DAG `nightly`: mỗi cột là một đêm, mỗi ô là một bước. Giải thích ở [nightly.md](nightly.md). DAG `compact` gom file nhỏ, xem [lake.md](lake.md) | `admin`, lệnh 3 |
 | Flink | http://flink.localhost và http://flink-decisions.localhost | Job đếm, và job cất câu trả lời | Không |
 
 Chạy trong WSL:

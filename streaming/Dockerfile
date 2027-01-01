@@ -5,5 +5,6 @@ RUN mkdir -p /opt/flink/plugins/s3-fs-presto \
     && cp /opt/flink/opt/flink-s3-fs-presto-*.jar /opt/flink/plugins/s3-fs-presto/
 
 COPY target/streaming.jar /opt/flink/usrlib/streaming.jar
+COPY --chmod=755 compact /opt/flink/bin/compact
 
 USER flink

@@ -35,6 +35,8 @@ with DAG(
     start_date=datetime(2026, 12, 20, tzinfo=ZoneInfo("Asia/Ho_Chi_Minh")),
     catchup=False,
     max_active_runs=1,
+    # A cluster built anew would otherwise wait for someone to switch the DAG on.
+    is_paused_upon_creation=False,
     tags=["training"],
     default_args={
         "retries": 1,

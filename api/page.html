@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Quẹt thử một thẻ</title>
+  <title>Quyết định từng lần quẹt thẻ</title>
   <style>
     :root {
       --surface: #ffffff;
@@ -25,6 +25,7 @@
       }
     }
     * { box-sizing: border-box; }
+    html, body { overflow-x: hidden; }
     body {
       margin: 0;
       background: var(--surface);
@@ -33,11 +34,11 @@
     }
     main {
       width: min(100%, 1200px);
-      min-width: 360px;
       margin: 0 auto;
       padding: 24px 16px 48px;
     }
     h1 { font-size: 1.6rem; margin: 0 0 8px; }
+    h2 { font-size: 1.2rem; margin: 28px 0 8px; }
     p.lead, .hint { color: var(--second); }
     form, .examples, ol { margin: 16px 0; }
     label { display: block; margin: 12px 0 4px; }
@@ -61,12 +62,21 @@
     }
     button[type="submit"] { background: var(--accent); color: var(--surface); }
     button:focus, input:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+    #live-error { font-size: 0.85rem; min-height: 1.2em; margin: 0; }
+    .scroll { overflow-x: auto; max-width: 100%; }
+    table { border-collapse: collapse; }
+    th, td {
+      text-align: left;
+      padding: 6px 10px;
+      border-bottom: 1px solid var(--line);
+      white-space: nowrap;
+    }
+    td.pass .icon, #words.pass .icon { color: var(--good); }
+    td.ask .icon, #words.ask .icon { color: var(--warning); }
+    td.block .icon, #words.block .icon { color: var(--critical); }
     #answer { margin-top: 24px; }
     #words { font-size: 2rem; margin: 0; }
-    #words .icon { margin-right: 8px; }
-    #words.pass .icon { color: var(--good); }
-    #words.ask .icon { color: var(--warning); }
-    #words.block .icon { color: var(--critical); }
+    #words .icon, td .icon { margin-right: 8px; }
     #error { color: var(--text); }
     ol { padding-left: 1.3rem; }
     li { margin: 10px 0; }
@@ -107,55 +117,87 @@
 </head>
 <body>
   <main>
-    <h1>Quẹt thử một thẻ</h1>
-    <p class="lead">Một lần quẹt đi qua năm bước. Trang này cho xem từng bước với đúng số của câu trả lời.</p>
-    <form id="form">
-      <div id="card-fields">
-        <label for="card">Số thẻ</label>
-        <input id="card" name="card" type="text" maxlength="40" value="c01901" autocomplete="off">
-      </div>
-      <div id="own-fields" class="hidden">
-        <label for="payments">Sổ đang ghi mấy lần trong 1 giờ</label>
-        <input id="payments" name="payments" type="number" min="0" max="1000" value="4">
-        <label for="spent">Tổng tiền trong 1 giờ (đồng)</label>
-        <input id="spent" name="spent" type="number" min="0" value="4048000">
-      </div>
-      <label for="amount">Số tiền (đồng)</label>
-      <input id="amount" name="amount" type="number" min="1" max="10000000000" value="60000">
+    <h1>Quyết định từng lần quẹt thẻ</h1>
+    <section>
+      <h2>Khách đang quẹt</h2>
+      <p id="live-error" class="hint"></p>
+      <p id="live-totals"></p>
       <label>
-        <input id="own" name="own" type="checkbox">
-        Tự điền sổ thay vì đọc sổ thật
+        <input id="unusual" type="checkbox">
+        Chỉ xem những lần bị hỏi hoặc bị chặn
       </label>
-      <button type="submit">Quẹt</button>
-    </form>
-    <div class="examples">
-      <button type="button" id="coffee">Ly cà phê của c01901</button>
-      <button type="button" id="fifth">Kẻ trộm quẹt lần thứ 5</button>
-      <button type="button" id="eighth">Kẻ trộm quẹt lần thứ 8</button>
-    </div>
-    <section id="answer" aria-live="polite">
-      <p id="words"></p>
-      <p id="error"></p>
-      <ol id="steps" class="hidden">
-        <li><strong>Mở sổ:</strong> <span id="step1"></span></li>
-        <li><strong>Số có quá 1 giờ không?</strong> <span id="step2"></span></li>
-        <li><strong>Cộng lần quẹt này:</strong> <span id="step3"></span></li>
-        <li><strong>Model cho điểm:</strong> <span id="step4"></span></li>
-        <li><strong>So với quy định:</strong> <span id="step5"></span>
-          <div id="scale" class="scale hidden" role="img" aria-label="Thang điểm từ 0 đến 1">
-            <span>Cho qua</span><span>Hỏi</span><span>Chặn</span>
-            <span class="limit" id="ask-limit" style="left:33.33%"></span>
-            <span class="limit" id="block-limit" style="left:66.66%"></span>
-            <i class="marker" id="marker"></i>
-          </div>
-        </li>
-      </ol>
+      <p id="live-empty">Chưa có ai quẹt từ khi API ghi lại.</p>
+      <div id="live-box" class="scroll hidden">
+        <table>
+          <thead>
+            <tr>
+              <th>Lúc</th>
+              <th>Thẻ</th>
+              <th>Số tiền</th>
+              <th>Lần thứ mấy trong 1 giờ</th>
+              <th>Điểm</th>
+              <th>Trả lời</th>
+              <th>Chủ thẻ</th>
+            </tr>
+          </thead>
+          <tbody id="live-rows"></tbody>
+        </table>
+      </div>
+    </section>
+    <section>
+      <h2>Quẹt thử một thẻ</h2>
+      <p class="lead">Chỉ để xem, không ghi lại.</p>
+      <p class="lead">Một lần quẹt đi qua năm bước. Trang này cho xem từng bước với đúng số của câu trả lời.</p>
+      <form id="form">
+        <div id="card-fields">
+          <label for="card">Số thẻ</label>
+          <input id="card" name="card" type="text" maxlength="40" value="c01901" autocomplete="off">
+        </div>
+        <div id="own-fields" class="hidden">
+          <label for="payments">Sổ đang ghi mấy lần trong 1 giờ</label>
+          <input id="payments" name="payments" type="number" min="0" max="1000" value="4">
+          <label for="spent">Tổng tiền trong 1 giờ (đồng)</label>
+          <input id="spent" name="spent" type="number" min="0" value="4048000">
+        </div>
+        <label for="amount">Số tiền (đồng)</label>
+        <input id="amount" name="amount" type="number" min="1" max="10000000000" value="60000">
+        <label>
+          <input id="own" name="own" type="checkbox">
+          Tự điền sổ thay vì đọc sổ thật
+        </label>
+        <button type="submit">Quẹt</button>
+      </form>
+      <div class="examples">
+        <button type="button" id="coffee">Ly cà phê của c01901</button>
+        <button type="button" id="fifth">Kẻ trộm quẹt lần thứ 5</button>
+        <button type="button" id="eighth">Kẻ trộm quẹt lần thứ 8</button>
+      </div>
+      <section id="answer" aria-live="polite">
+        <p id="words"></p>
+        <p id="error"></p>
+        <ol id="steps" class="hidden">
+          <li><strong>Mở sổ:</strong> <span id="step1"></span></li>
+          <li><strong>Số có quá 1 giờ không?</strong> <span id="step2"></span></li>
+          <li><strong>Cộng lần quẹt này:</strong> <span id="step3"></span></li>
+          <li><strong>Model cho điểm:</strong> <span id="step4"></span></li>
+          <li><strong>So với quy định:</strong> <span id="step5"></span>
+            <div id="scale" class="scale hidden" role="img" aria-label="Thang điểm từ 0 đến 1">
+              <span>Cho qua</span><span>Hỏi</span><span>Chặn</span>
+              <span class="limit" id="ask-limit" style="left:33.33%"></span>
+              <span class="limit" id="block-limit" style="left:66.66%"></span>
+              <i class="marker" id="marker"></i>
+            </div>
+          </li>
+        </ol>
+      </section>
     </section>
   </main>
   <script>
     const form = document.getElementById("form");
     const own = document.getElementById("own");
+    const unusual = document.getElementById("unusual");
     const words = {pass: ["✓", "Cho qua"], ask: ["?", "Hỏi chủ thẻ"], block: ["✕", "Chặn"]};
+    const replies = {yes: "xác nhận", no: "không xác nhận", waiting: "đang chờ"};
 
     function money(value) {
       return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
@@ -174,6 +216,11 @@
       }).formatToParts(new Date(iso));
       const get = (type) => parts.find((part) => part.type === type).value;
       return get("hour") + ":" + get("minute") + ":" + get("second") + " " + get("day") + "/" + get("month");
+    }
+    function clock(iso) {
+      const date = new Date(iso);
+      const pad = (value) => String(value).padStart(2, "0");
+      return pad(date.getHours()) + ":" + pad(date.getMinutes()) + ":" + pad(date.getSeconds());
     }
     function swap() {
       document.getElementById("card-fields").classList.toggle("hidden", own.checked);
@@ -208,7 +255,7 @@
       const pair = words[data.answer];
       const heading = document.getElementById("words");
       heading.className = data.answer;
-      heading.innerHTML = "";
+      heading.replaceChildren();
       const icon = document.createElement("span");
       icon.className = "icon";
       icon.setAttribute("aria-hidden", "true");
@@ -253,15 +300,76 @@
       document.getElementById("steps").classList.remove("hidden");
     }
 
+    function cell(text) {
+      const item = document.createElement("td");
+      item.textContent = text;
+      return item;
+    }
+
+    function showRecent(data) {
+      const totals = data.totals;
+      document.getElementById("live-totals").textContent =
+        "24 giờ qua: " + totals.payments + " lần quẹt, " +
+        totals.pass + " cho qua, " +
+        totals.ask + " hỏi chủ thẻ (" +
+        totals.confirmed + " xác nhận, " +
+        totals.not_confirmed + " không xác nhận, " +
+        totals.waiting + " đang chờ), " +
+        totals.block + " chặn.";
+      const rows = (unusual.checked ? data.asked_or_blocked : data.last).slice(0, 15);
+      const empty = document.getElementById("live-empty");
+      const box = document.getElementById("live-box");
+      const body = document.getElementById("live-rows");
+      body.replaceChildren();
+      if (rows.length === 0) {
+        empty.textContent = unusual.checked ? "Chưa có lần nào bị hỏi hoặc bị chặn." : "Chưa có ai quẹt từ khi API ghi lại.";
+        empty.classList.remove("hidden");
+        box.classList.add("hidden");
+        return;
+      }
+      empty.classList.add("hidden");
+      box.classList.remove("hidden");
+      for (const row of rows) {
+        const line = document.createElement("tr");
+        line.append(cell(clock(row.at)));
+        line.append(cell(row.card_id));
+        line.append(cell(money(row.amount)));
+        line.append(cell(row.payments_now === null ? "" : String(row.payments_now)));
+        line.append(cell(row.decided_by === "rule" ? "luật tay" : pointText(row.points)));
+        const answer = document.createElement("td");
+        const pair = words[row.answer];
+        answer.className = row.answer;
+        const icon = document.createElement("span");
+        icon.className = "icon";
+        icon.setAttribute("aria-hidden", "true");
+        icon.textContent = pair[0];
+        answer.append(icon, document.createTextNode(pair[1]));
+        line.append(answer);
+        line.append(cell(row.reply === null ? "" : replies[row.reply]));
+        body.append(line);
+      }
+    }
+
+    async function loadRecent() {
+      if (document.hidden) return;
+      try {
+        const response = await fetch("/recent");
+        if (!response.ok) throw new Error("bad");
+        showRecent(await response.json());
+        document.getElementById("live-error").textContent = "";
+      } catch (error) {
+        document.getElementById("live-error").textContent = "Chưa lấy được số mới";
+      }
+    }
+
     async function send() {
       const amount = Number(document.getElementById("amount").value);
       const typed = own.checked;
-      const path = typed ? "/try" : "/decide";
       const body = typed
         ? {payments_1h: Number(document.getElementById("payments").value), amount_1h: Number(document.getElementById("spent").value), amount: amount}
         : {card_id: document.getElementById("card").value, amount: amount};
       try {
-        const response = await fetch(path, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+        const response = await fetch("/try", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
         if (!response.ok) {
           showError(response.status === 422 ? "Máy chủ không nhận số vừa gửi." : "Máy chủ trả lời lỗi.");
           return;
@@ -290,6 +398,12 @@
     document.getElementById("coffee").addEventListener("click", () => fill("c01901", 60000, 0, 0, false));
     document.getElementById("fifth").addEventListener("click", () => fill("c01901", 135000, 4, 4048000, true));
     document.getElementById("eighth").addEventListener("click", () => fill("c01901", 351000, 7, 5961000, true));
+    unusual.addEventListener("change", loadRecent);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) loadRecent();
+    });
+    loadRecent();
+    setInterval(loadRecent, 3000);
   </script>
 </body>
 </html>

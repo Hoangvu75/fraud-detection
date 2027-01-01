@@ -8,4 +8,6 @@
 !api/uv.lock
 !api/decide.py
 !api/app.py
+!api/events.py
+!api/recent.py
 !api/page.html

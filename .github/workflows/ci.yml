@@ -42,7 +42,7 @@ jobs:
       - working-directory: api
         run: |
           uv sync --frozen
-          uv run --frozen mypy --strict --ignore-missing-imports decide.py app.py
+          uv run --frozen mypy --strict --ignore-missing-imports decide.py app.py events.py recent.py
           uv run --frozen pytest -q
       - run: shellcheck history.sh streaming/build.sh
 

@@ -14,7 +14,7 @@ FROM python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf6
 WORKDIR /src
 COPY --from=build /src/.venv /src/.venv
 COPY --from=build /script /script
-COPY live.py ./
+COPY live.py customers.py ./
 
 ENV PATH="/src/.venv/bin:$PATH"
 ENV PYTHONUNBUFFERED=1

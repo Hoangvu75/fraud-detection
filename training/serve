@@ -55,7 +55,8 @@ async def invocations(request: Request) -> Any:
 
 
 def main() -> None:
-    uvicorn.run(app, host="0.0.0.0", port=8080)
+    # Floci offers HTTP/2 with every request, and httptools, the default, then loses the body.
+    uvicorn.run(app, host="0.0.0.0", port=8080, http="h11")
 
 
 if __name__ == "__main__":

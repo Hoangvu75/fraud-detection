@@ -3,12 +3,16 @@ import importlib.machinery
 import importlib.util
 import json
 import math
+import socket
+import threading
+import time
 from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
 import lightgbm as lgb
 import pandas as pd
+import uvicorn
 from starlette.requests import Request
 from starlette.responses import PlainTextResponse
 
@@ -144,3 +148,31 @@ def test_missing_needed_column_is_refused() -> None:
     assert isinstance(refused, PlainTextResponse)
     assert refused.status_code == 400
     assert b"times_usual" in refused.body
+
+
+def test_body_survives_the_offer_of_http2() -> None:
+    module, _ = load(["payments_now"])
+    with patch.object(uvicorn, "run") as run:
+        module.main()
+    settings = {**run.call_args.kwargs, "host": "127.0.0.1", "port": 0}
+    server = uvicorn.Server(uvicorn.Config(module.app, **settings))
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    until = time.monotonic() + 10
+    while not server.started and time.monotonic() < until:
+        time.sleep(0.05)
+    port = server.servers[0].sockets[0].getsockname()[1]
+    body = b'{"rows": [[1]]}'
+    # The Java client of Floci sends these headers with every request.
+    head = (
+        "POST /invocations HTTP/1.1\r\nHost: model\r\n"
+        "Connection: Upgrade, HTTP2-Settings\r\nUpgrade: h2c\r\n"
+        "HTTP2-Settings: AAMAAABkAAQAoAAAAAIAAAAA\r\n"
+        f"Content-Type: application/json\r\nContent-Length: {len(body)}\r\n\r\n"
+    )
+    with socket.create_connection(("127.0.0.1", port), timeout=10) as client:
+        client.sendall(head.encode() + body)
+        answer = client.recv(4096).decode()
+    server.should_exit = True
+    thread.join(timeout=10)
+    assert answer.startswith("HTTP/1.1 200")

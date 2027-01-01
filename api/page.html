@@ -135,6 +135,8 @@
               <th>Thẻ</th>
               <th>Số tiền</th>
               <th>Lần thứ mấy trong 1 giờ</th>
+              <th>So với thường ngày</th>
+              <th>Cửa hàng</th>
               <th>Điểm</th>
               <th>Trả lời</th>
               <th>Chủ thẻ</th>
@@ -152,12 +154,20 @@
         <div id="card-fields">
           <label for="card">Số thẻ</label>
           <input id="card" name="card" type="text" maxlength="40" value="c01901" autocomplete="off">
+          <label for="shop">Cửa hàng (không bắt buộc)</label>
+          <input id="shop" name="shop" type="text" maxlength="40" autocomplete="off">
         </div>
         <div id="own-fields" class="hidden">
           <label for="payments">Sổ đang ghi mấy lần trong 1 giờ</label>
           <input id="payments" name="payments" type="number" min="0" max="1000" value="4">
           <label for="spent">Tổng tiền trong 1 giờ (đồng)</label>
           <input id="spent" name="spent" type="number" min="0" value="4048000">
+          <label for="usual">Số tiền thường ngày (đồng, không bắt buộc)</label>
+          <input id="usual" name="usual" type="number" min="1">
+          <label>
+            <input id="known" name="known" type="checkbox">
+            Cửa hàng này là chỗ quen
+          </label>
         </div>
         <label for="amount">Số tiền (đồng)</label>
         <input id="amount" name="amount" type="number" min="1" max="10000000000" value="60000">
@@ -222,6 +232,9 @@
       const pad = (value) => String(value).padStart(2, "0");
       return pad(date.getHours()) + ":" + pad(date.getMinutes()) + ":" + pad(date.getSeconds());
     }
+    function timesText(value) {
+      return value.toFixed(1).replace(".", ",");
+    }
     function swap() {
       document.getElementById("card-fields").classList.toggle("hidden", own.checked);
       document.getElementById("own-fields").classList.toggle("hidden", !own.checked);
@@ -267,20 +280,38 @@
       heading.append(timing);
 
       const stored = data.stored;
+      const numbers = data.numbers;
+      let habits = "";
+      if (stored && stored.payments_30d !== null && stored.payments_30d !== undefined) {
+        const usual = stored.payments_30d > 0 ? Math.round(stored.amount_30d / stored.payments_30d) : null;
+        habits = " 30 ngày: " + stored.payments_30d + " lần";
+        if (usual !== null) habits += ", trung bình " + money(usual) + " đồng";
+        habits += ", " + stored.shops_30d + " cửa hàng";
+        if (stored.habits_at) habits += ", biết lúc " + when(stored.habits_at);
+        habits += ".";
+      } else if (stored) {
+        habits = " Chưa có thói quen 30 ngày.";
+      }
+      let found = "";
+      if (numbers) {
+        if (numbers.times_usual === null) found = " Chưa biết số tiền thường ngày.";
+        else found = " Lần này bằng " + timesText(numbers.times_usual) + " lần mức thường ngày.";
+        found += numbers.known_shop === 1 ? " Chỗ quen." : " Chỗ lạ.";
+      }
       if (!stored) {
         document.getElementById("step1").textContent = "Không mở được sổ";
         document.getElementById("step2").textContent = "Không có số để xét";
         document.getElementById("step3").textContent = "Chưa cộng được";
       } else if (stored.payments_1h === null) {
-        document.getElementById("step1").textContent = "Thẻ này chưa có trong sổ";
+        document.getElementById("step1").textContent = "Thẻ này chưa có trong sổ." + habits;
         document.getElementById("step2").textContent = stored.expired ? "Đã quá 1 giờ, coi như 0" : "Còn mới, giữ lại";
-        document.getElementById("step3").textContent = data.numbers.payments_now + " lần, tổng " + money(data.numbers.amount_now) + " đồng";
+        document.getElementById("step3").textContent = numbers.payments_now + " lần, tổng " + money(numbers.amount_now) + " đồng." + found;
       } else {
         let line = "Sổ ghi " + stored.payments_1h + " lần, " + money(stored.amount_1h) + " đồng";
         if (stored.counted_at) line += ", lúc " + when(stored.counted_at);
-        document.getElementById("step1").textContent = line;
+        document.getElementById("step1").textContent = line + "." + habits;
         document.getElementById("step2").textContent = stored.expired ? "Đã quá 1 giờ, coi như 0" : "Còn mới, giữ lại";
-        document.getElementById("step3").textContent = data.numbers.payments_now + " lần, tổng " + money(data.numbers.amount_now) + " đồng";
+        document.getElementById("step3").textContent = numbers.payments_now + " lần, tổng " + money(numbers.amount_now) + " đồng." + found;
       }
 
       const scale = document.getElementById("scale");
@@ -335,6 +366,8 @@
         line.append(cell(row.card_id));
         line.append(cell(money(row.amount)));
         line.append(cell(row.payments_now === null ? "" : String(row.payments_now)));
+        line.append(cell(row.times_usual === null || row.times_usual === undefined ? "" : timesText(row.times_usual) + " lần"));
+        line.append(cell(row.known_shop === 1 ? "chỗ quen" : row.known_shop === 0 ? "chỗ lạ" : ""));
         line.append(cell(row.decided_by === "rule" ? "luật tay" : pointText(row.points)));
         const answer = document.createElement("td");
         const pair = words[row.answer];
@@ -366,9 +399,16 @@
     async function send() {
       const amount = Number(document.getElementById("amount").value);
       const typed = own.checked;
-      const body = typed
-        ? {payments_1h: Number(document.getElementById("payments").value), amount_1h: Number(document.getElementById("spent").value), amount: amount}
-        : {card_id: document.getElementById("card").value, amount: amount};
+      let body;
+      if (typed) {
+        body = {payments_1h: Number(document.getElementById("payments").value), amount_1h: Number(document.getElementById("spent").value), amount: amount, known_shop: document.getElementById("known").checked};
+        const usual = document.getElementById("usual").value;
+        if (usual !== "") body.usual_amount = Number(usual);
+      } else {
+        body = {card_id: document.getElementById("card").value, amount: amount};
+        const shop = document.getElementById("shop").value.trim();
+        if (shop !== "") body.shop_id = shop;
+      }
       try {
         const response = await fetch("/try", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
         if (!response.ok) {

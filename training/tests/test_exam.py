@@ -21,6 +21,8 @@ def payments() -> pd.DataFrame:
             "payments_now": [1, 2, 3, 4],
             "amount_now": [10, 20, 6_000_020, 13_000_020],
             "amount": [10, 10, 6_000_000, 7_000_000],
+            "times_usual": [1.0, 2.0, 1.5, 0.5],
+            "known_shop": [1, 0, 1, 0],
             "fraud": [False, True, False, True],
             "weight": 1,
         }
@@ -47,6 +49,32 @@ def archive(features: list[str]) -> bytes:
         member.size = len(payload)
         tar.addfile(member, BytesIO(payload))
     return output.getvalue()
+
+
+def test_a_running_model_with_three_columns_takes_the_same_exam(
+    running: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    night = date(2026, 12, 30)
+    files, mlflow = MagicMock(wraps=storage), MagicMock()
+    saved = MagicMock()
+    monkeypatch.setattr(storage, "write", saved)
+    files.read_bytes.side_effect = [
+        archive(FEATURES),
+        archive(["payments_now", "amount_now", "amount"]),
+    ]
+    files.read_json.return_value = {"as_of": "2026-12-30T00:00:00+07:00"}
+    files.read_table.return_value = payments()
+    monkeypatch.setattr(exam, "files", files)
+    monkeypatch.setattr(exam, "mlflow", mlflow)
+    monkeypatch.setenv("MLFLOW_TRACKING_URI", "http://mlflow")
+    info = mlflow.start_run.return_value.__enter__.return_value.info
+    info.run_id, info.experiment_id = "night-run", "1"
+    exam.exam(night, "s3://another-bucket/output/model.tar.gz")
+    result = json.loads(saved.call_args.args[2])
+    assert result["running"]["version"] == 7
+    assert result["new"]["loss_million"] >= 0
+    assert result["running"]["loss_million"] >= 0
 
 
 def test_wrong_feature_order_is_rejected() -> None:

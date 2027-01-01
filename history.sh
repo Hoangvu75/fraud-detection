@@ -19,3 +19,5 @@ docker run --rm --network fraud \
   run -t local -D taskmanager.memory.process.size=1500m -D taskmanager.numberOfTaskSlots=2 \
   -c fraud.RunSql /opt/flink/usrlib/streaming.jar \
   batch lake.sql history_in.sql card_1h.sql history_out.sql
+
+(cd training && uv run --frozen python habits.py count 2026-12-30)

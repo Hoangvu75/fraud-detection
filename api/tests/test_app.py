@@ -29,6 +29,8 @@ CONTRACT = {
     "block_above",
     "total_ms",
     "ask_one_in",
+    "times_usual",
+    "known_shop",
 }
 
 
@@ -40,13 +42,26 @@ class Online:
         return self.row
 
 
-def fresh_row(payments: int = 2, amount: int = 300_000) -> dict[str, list[Any]]:
+def fresh_row(
+    payments: int = 2,
+    amount: int = 300_000,
+    payments_30d: int | None = None,
+    amount_30d: int | None = None,
+    shops_30d: list[str] | None = None,
+    habits_seen: int | None = None,
+) -> dict[str, list[Any]]:
     seen = int((datetime.now(UTC) - timedelta(minutes=5)).timestamp())
     return {
         "payments_1h": [payments],
         "amount_1h": [amount],
         "payments_1h__ts": [seen],
         "amount_1h__ts": [seen],
+        "payments_30d": [payments_30d],
+        "amount_30d": [amount_30d],
+        "shops_30d": [shops_30d],
+        "payments_30d__ts": [habits_seen],
+        "amount_30d__ts": [habits_seen],
+        "shops_30d__ts": [habits_seen],
     }
 
 
@@ -82,9 +97,11 @@ class Model:
         self.error = error
         self.delay = delay
         self.calls = 0
+        self.seen: list[dict[str, Any]] = []
 
-    def __call__(self, payments_now: int, amount_now: int, amount: int) -> object:
+    def __call__(self, figures: dict[str, Any]) -> object:
         self.calls += 1
+        self.seen.append(figures)
         if self.delay and self.calls > 1:
             time.sleep(self.delay)
         if self.error and self.calls > 1:
@@ -229,8 +246,17 @@ def test_normal_decision() -> None:
     assert body["decided_by"] == "model"
     assert body["why_rule"] is None
     assert body["numbers"]["payments_now"] == 3
+    assert body["numbers"]["times_usual"] is None
+    assert body["numbers"]["known_shop"] == 0
     assert body["points"] == 0.01
     assert model.calls == 2
+    assert model.seen[-1] == {
+        "payments_now": 3,
+        "amount_now": 360_000,
+        "amount": 60_000,
+        "times_usual": None,
+        "known_shop": 0,
+    }
 
 
 def test_store_late_falls_back_without_asking_the_model() -> None:
@@ -293,6 +319,12 @@ def test_expired_count_is_treated_as_zero() -> None:
             "amount_1h": [900_000],
             "payments_1h__ts": [seen],
             "amount_1h__ts": [seen],
+            "payments_30d": [None],
+            "amount_30d": [None],
+            "shops_30d": [None],
+            "payments_30d__ts": [None],
+            "amount_30d__ts": [None],
+            "shops_30d__ts": [None],
         }
     )
     with client(store, Model(0.01)) as http:
@@ -303,6 +335,8 @@ def test_expired_count_is_treated_as_zero() -> None:
         "payments_now": 1,
         "amount_now": 40_000,
         "amount": 40_000,
+        "times_usual": None,
+        "known_shop": 0,
     }
     assert body["decided_by"] == "model"
 
@@ -314,6 +348,12 @@ def test_unknown_card_starts_from_zero() -> None:
             "amount_1h": [None],
             "payments_1h__ts": [None],
             "amount_1h__ts": [None],
+            "payments_30d": [None],
+            "amount_30d": [None],
+            "shops_30d": [None],
+            "payments_30d__ts": [None],
+            "amount_30d__ts": [None],
+            "shops_30d__ts": [None],
         }
     )
     with client(store, Model(0.01)) as http:
@@ -387,6 +427,8 @@ def test_decision_is_recorded_with_the_payment() -> None:
     assert decision["block_above"] == 0.27
     assert decision["total_ms"] == body["milliseconds"]["total"]
     assert decision["ask_one_in"] == 20
+    assert decision["times_usual"] is None
+    assert decision["known_shop"] == 0
     assert capture.sent[0][1] == b"c01901"
     assert capture.sent[1][1] == b"c01901"
 
@@ -469,3 +511,148 @@ def test_confirm_is_recorded() -> None:
     assert body["card_id"] == "c01901"
     assert body["confirmed"] is False
     assert body["answered_at"].endswith("Z")
+
+
+def test_habits_give_times_usual_and_known_shop() -> None:
+    seen = int((datetime.now(UTC) - timedelta(hours=2)).timestamp())
+    store = Store(
+        fresh_row(
+            payments_30d=4,
+            amount_30d=200_000,
+            shops_30d=["s1", "s9"],
+            habits_seen=seen,
+        )
+    )
+    model = Model(0.01)
+    with client(store, model) as http:
+        body = http.post("/decide", json=paid(shop_id="s1", amount=100_000)).json()
+    assert body["stored"]["payments_30d"] == 4
+    assert body["stored"]["amount_30d"] == 200_000
+    assert body["stored"]["shops_30d"] == 2
+    assert body["numbers"]["times_usual"] == 2.0
+    assert body["numbers"]["known_shop"] == 1
+    assert model.seen[-1]["times_usual"] == 2.0
+    assert model.seen[-1]["known_shop"] == 1
+
+
+def test_unknown_shop_is_not_known() -> None:
+    seen = int((datetime.now(UTC) - timedelta(hours=2)).timestamp())
+    store = Store(
+        fresh_row(
+            payments_30d=4,
+            amount_30d=200_000,
+            shops_30d=["s9"],
+            habits_seen=seen,
+        )
+    )
+    with client(store, Model(0.01)) as http:
+        body = http.post("/decide", json=paid(shop_id="s1", amount=50_000)).json()
+    assert body["numbers"]["times_usual"] == 1.0
+    assert body["numbers"]["known_shop"] == 0
+
+
+def test_store_failure_records_unknown_habits() -> None:
+    capture = Capture()
+    with client(Store(error=RuntimeError("down")), Model(0.9), Events(capture)) as http:
+        http.post("/decide", json=paid())
+    decision = json.loads(capture.sent[1][2])
+    assert decision["times_usual"] is None
+    assert decision["known_shop"] is None
+
+
+def test_try_with_card_can_name_the_shop() -> None:
+    seen = int((datetime.now(UTC) - timedelta(hours=2)).timestamp())
+    store = Store(
+        fresh_row(
+            payments_30d=2,
+            amount_30d=100_000,
+            shops_30d=["s12"],
+            habits_seen=seen,
+        )
+    )
+    with client(store, Model(0.01)) as http:
+        named = http.post(
+            "/try",
+            json={"card_id": "c01901", "shop_id": "s12", "amount": 50_000},
+        ).json()
+        unnamed = http.post("/try", json={"card_id": "c01901", "amount": 50_000}).json()
+    assert named["numbers"]["known_shop"] == 1
+    assert unnamed["numbers"]["known_shop"] == 0
+    assert named["numbers"]["times_usual"] == 1.0
+
+
+def test_try_typed_habits() -> None:
+    with client(Store(), Model(0.01)) as http:
+        missing = http.post(
+            "/try",
+            json={"payments_1h": 1, "amount_1h": 10_000, "amount": 80_000},
+        ).json()
+        known = http.post(
+            "/try",
+            json={
+                "payments_1h": 1,
+                "amount_1h": 10_000,
+                "amount": 80_000,
+                "usual_amount": 40_000,
+                "known_shop": True,
+            },
+        ).json()
+        zero = http.post(
+            "/try",
+            json={
+                "payments_1h": 1,
+                "amount_1h": 10_000,
+                "amount": 80_000,
+                "usual_amount": 0,
+            },
+        )
+    assert missing["numbers"]["times_usual"] is None
+    assert missing["numbers"]["known_shop"] == 0
+    assert known["numbers"]["times_usual"] == 2.0
+    assert known["numbers"]["known_shop"] == 1
+    assert known["stored"]["payments_30d"] == 1
+    assert known["stored"]["amount_30d"] == 40_000
+    assert known["stored"]["shops_30d"] == 1
+    assert zero.status_code == 422
+
+
+def test_answer_json_has_no_nan() -> None:
+    with client(Store(), Model(0.01)) as http:
+        raw = http.post("/decide", json=paid()).text
+    assert "NaN" not in raw
+    assert json.loads(raw)["numbers"]["times_usual"] is None
+
+
+def test_expired_habits_count_as_missing() -> None:
+    hour = int((datetime.now(UTC) - timedelta(minutes=5)).timestamp())
+    habits = int((datetime.now(UTC) - timedelta(days=4)).timestamp())
+    store = Store(
+        {
+            "payments_1h": [2],
+            "amount_1h": [300_000],
+            "payments_1h__ts": [hour],
+            "amount_1h__ts": [hour],
+            "payments_30d": [4],
+            "amount_30d": [200_000],
+            "shops_30d": [["s1"]],
+            "payments_30d__ts": [habits],
+            "amount_30d__ts": [habits],
+            "shops_30d__ts": [habits],
+        }
+    )
+    with client(store, Model(0.01)) as http:
+        body = http.post("/decide", json=paid(shop_id="s1", amount=100_000)).json()
+    assert body["stored"]["payments_30d"] is None
+    assert body["stored"]["shops_30d"] is None
+    assert body["numbers"]["times_usual"] is None
+    assert body["numbers"]["known_shop"] == 0
+
+
+def test_page_asks_for_the_habit_fields() -> None:
+    with client(Store(), Model()) as http:
+        page = http.get("/").text
+    assert 'id="shop"' in page
+    assert 'id="usual"' in page
+    assert 'id="known"' in page
+    assert "chỗ quen" in page
+    assert "lần mức thường ngày" in page

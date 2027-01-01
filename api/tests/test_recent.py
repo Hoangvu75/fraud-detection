@@ -30,6 +30,8 @@ def decision(
         "ask_above": 0.02,
         "block_above": 0.27,
         "total_ms": 12,
+        "times_usual": None,
+        "known_shop": 0,
     }
 
 
@@ -162,3 +164,27 @@ def test_twenty_thousand_decisions_then_summary() -> None:
     assert elapsed < 2
     assert summary["totals"]["payments"] == 20_000
     assert len(summary["last"]) == 30
+
+
+def test_old_decision_without_habits_still_shows() -> None:
+    recent = Recent()
+    now = datetime.now(UTC)
+    row = decision("p1", "pass", now)
+    del row["times_usual"]
+    del row["known_shop"]
+    recent.decision(row)
+    last = recent.summary(now)["last"][0]
+    assert last["times_usual"] is None
+    assert last["known_shop"] is None
+
+
+def test_live_row_keeps_the_habit_numbers() -> None:
+    recent = Recent()
+    now = datetime.now(UTC)
+    row = decision("p1", "ask", now)
+    row["times_usual"] = 2.4
+    row["known_shop"] = 1
+    recent.decision(row)
+    last = recent.summary(now)["last"][0]
+    assert last["times_usual"] == 2.4
+    assert last["known_shop"] == 1

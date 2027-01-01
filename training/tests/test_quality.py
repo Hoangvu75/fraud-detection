@@ -29,6 +29,8 @@ def payments(start: datetime = START, end: datetime = END) -> pd.DataFrame:
             "payments_now": 1,
             "amount_now": 100,
             "amount": 100,
+            "times_usual": 1.0,
+            "known_shop": 0,
             "fraud": ([True] + [False] * 99) * len(days),
             "weight": 1,
         }
@@ -122,6 +124,43 @@ def test_bad_columns_nulls_duplicates_and_dates() -> None:
         "must be in [2026-11-01, 2026-11-06)",
     ):
         assert message in issues
+
+
+def test_times_usual_may_be_missing_but_must_be_positive() -> None:
+    table = payments()
+    table.loc[0, "times_usual"] = None
+    assert problems(table) == []
+    table.loc[1, "times_usual"] = 0
+    assert "times_usual must be greater than 0" in problems(table)[0]
+
+
+def test_known_shop_is_zero_or_one() -> None:
+    table = payments()
+    table.loc[0, "known_shop"] = 2
+    assert "known_shop must be 0 or 1" in problems(table)[0]
+    table = payments()
+    table.loc[0, "known_shop"] = None
+    assert "must not be null" in "\n".join(problems(table))
+
+
+def test_missing_habits_after_the_first_week() -> None:
+    table = payments()
+    table.loc[:24, "times_usual"] = None
+    assert problems(table) == [
+        "2026-11-01: 25.00% of payments have no times_usual, so the nightly job did not run."
+    ]
+    table.loc[:19, "times_usual"] = None
+    table.loc[20:24, "times_usual"] = 1.0
+    assert problems(table) == []
+
+
+def test_missing_habits_are_allowed_in_the_first_week() -> None:
+    start = datetime(2026, 9, 1, tzinfo=VIETNAM)
+    end = start + timedelta(days=7)
+    table = payments(start, end)
+    table["times_usual"] = None
+    table["fraud"] = ([True] + [False] * 99) * 7
+    assert problems(table, start=start, end=end) == []
 
 
 def test_a_broken_column_gives_one_sentence_for_a_day() -> None:

@@ -20,7 +20,7 @@ class DecisionsPlanTest {
             + " decided_at TIMESTAMP_LTZ(6), answer STRING, decided_by STRING, why_rule STRING,"
             + " payments_now BIGINT, amount_now BIGINT, amount BIGINT, points DOUBLE,"
             + " model_version STRING, ask_above DOUBLE, block_above DOUBLE, total_ms BIGINT,"
-            + " ask_one_in INT)"
+            + " ask_one_in INT, times_usual DOUBLE, known_shop INT)"
             + " WITH ('connector' = 'blackhole')");
     tables.executeSql(
         "CREATE TABLE lake.fraud.confirmations (payment_id STRING, card_id STRING,"
@@ -42,6 +42,8 @@ class DecisionsPlanTest {
     String run = plan.substring(plan.indexOf("== Optimized Execution Plan =="));
     assertTrue(run.contains("lake.fraud.decisions"), run);
     assertTrue(run.contains("ask_one_in"), run);
+    assertTrue(run.contains("times_usual"), run);
+    assertTrue(run.contains("known_shop"), run);
     assertTrue(run.contains("lake.fraud.confirmations"), run);
   }
 }

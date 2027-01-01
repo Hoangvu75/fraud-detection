@@ -18,7 +18,9 @@ CREATE TABLE decisions (
   ask_above DOUBLE,
   block_above DOUBLE,
   total_ms BIGINT,
-  ask_one_in INT
+  ask_one_in INT,
+  times_usual DOUBLE,
+  known_shop INT
 ) WITH (
   'connector' = 'kafka',
   'topic' = 'decisions',
@@ -59,7 +61,9 @@ CREATE TABLE IF NOT EXISTS lake.fraud.decisions (
   ask_above DOUBLE,
   block_above DOUBLE,
   total_ms BIGINT,
-  ask_one_in INT
+  ask_one_in INT,
+  times_usual DOUBLE,
+  known_shop INT
 ) WITH (
   'write.metadata.delete-after-commit.enabled' = 'true',
   'write.metadata.previous-versions-max' = '20'
@@ -93,7 +97,9 @@ SELECT
   ask_above,
   block_above,
   total_ms,
-  ask_one_in
+  ask_one_in,
+  times_usual,
+  known_shop
 FROM decisions;
 
 INSERT INTO lake.fraud.confirmations

@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from airflow.providers.cncf.kubernetes.operators.pod import KubernetesPodOperator
 from kubernetes.client import models as k8s
 
@@ -5,8 +7,14 @@ NIGHT = "{{ logical_date.in_timezone('Asia/Ho_Chi_Minh').to_date_string() }}"
 IMAGE = "{{ var.value.training_image }}"
 
 
-def step(name: str, arguments: list[str], doc: str) -> KubernetesPodOperator:
-    return pod(
+def step(
+    name: str,
+    arguments: list[str],
+    doc: str,
+    retries: int | None = None,
+    retry_delay: timedelta | None = None,
+) -> KubernetesPodOperator:
+    operator = pod(
         name,
         arguments,
         doc,
@@ -15,9 +23,12 @@ def step(name: str, arguments: list[str], doc: str) -> KubernetesPodOperator:
         config_map="training",
         user=1000,
         memory_limit="2Gi",
-        retries=0 if name == "check" else 1,
+        retries=(0 if name == "check" else 1) if retries is None else retries,
         gitops_key=name == "propose",
     )
+    if retry_delay is not None:
+        operator.retry_delay = retry_delay
+    return operator
 
 
 def pod(

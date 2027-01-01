@@ -7,6 +7,10 @@ import pandera.pandas as pa
 import files
 from split import VIETNAM, split_for
 
+# The first payments are on 2026-09-01, so the first seven days have no 30-day past yet.
+HABITS_FROM = date(2026, 9, 8)
+MISSING_USUAL = 0.2
+
 
 def problems(
     table: pd.DataFrame,
@@ -43,6 +47,12 @@ def problems(
             "payments_now": pa.Column(checks=positive),
             "amount_now": pa.Column(checks=total if "amount" in table else None),
             "amount": pa.Column(checks=positive),
+            "times_usual": pa.Column(
+                nullable=True, checks=pa.Check.gt(0, error="must be greater than 0")
+            ),
+            "known_shop": pa.Column(
+                checks=pa.Check.isin([0, 1], error="must be 0 or 1")
+            ),
             "fraud": pa.Column(),
             "weight": pa.Column(
                 checks=[
@@ -118,6 +128,15 @@ def problems(
         share = shares.get(day, float("nan"))
         if pd.notna(share) and not 0.002 <= share <= 0.04:
             issues.append(f"{day}: fraud share is {share:.2%}, outside 0.2% to 4%.")
+        if day >= HABITS_FROM and "times_usual" in table:
+            on_day = days == day
+            if on_day.any():
+                missing = float(table.loc[on_day, "times_usual"].isna().mean())
+                if missing > MISSING_USUAL:
+                    issues.append(
+                        f"{day}: {missing:.2%} of payments have no times_usual, "
+                        "so the nightly job did not run."
+                    )
     return issues
 
 

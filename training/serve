@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import math
 from typing import Any
 
 import lightgbm as lgb
@@ -16,17 +17,39 @@ def ping() -> Response:
     return Response(status_code=200)
 
 
+def picked(body: dict[str, Any]) -> list[list[Any]] | str:
+    names = body["columns"]
+    place = {name: index for index, name in enumerate(names)}
+    for name in columns:
+        if name not in place:
+            return f"the request has no column {name}"
+    rows: list[list[Any]] = []
+    for row in body["rows"]:
+        rows.append(
+            [
+                math.nan if row[place[name]] is None else row[place[name]]
+                for name in columns
+            ]
+        )
+    return rows
+
+
 @app.post("/invocations")
 async def invocations(request: Request) -> Any:
     body = await request.json()
-    rows = body["rows"]
-    width = len(columns)
-    for row in rows:
-        if len(row) != width:
-            return PlainTextResponse(
-                f"expected {width} columns, got {len(row)}",
-                status_code=400,
-            )
+    if "columns" in body:
+        rows = picked(body)
+        if isinstance(rows, str):
+            return PlainTextResponse(rows, status_code=400)
+    else:
+        rows = body["rows"]
+        width = len(columns)
+        for row in rows:
+            if len(row) != width:
+                return PlainTextResponse(
+                    f"expected {width} columns, got {len(row)}",
+                    status_code=400,
+                )
     scores = [float(score) for score in model.predict(rows)]
     return {"scores": scores}
 

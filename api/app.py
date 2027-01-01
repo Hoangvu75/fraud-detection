@@ -4,7 +4,7 @@ import math
 import os
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from concurrent.futures import Future, ThreadPoolExecutor
 from concurrent.futures import TimeoutError as Late
 from contextlib import asynccontextmanager
@@ -28,6 +28,7 @@ MODEL_SECONDS = 0.05
 # A call that passed its limit still holds a worker until the library returns. Each pool
 # takes a free slot or gives up at once, so hung calls cannot queue healthy requests.
 WORKERS = 8
+TYPED_SHOP = "typed"
 log = logging.getLogger("api")
 if not log.handlers:
     handler = logging.StreamHandler()
@@ -35,7 +36,7 @@ if not log.handlers:
     log.addHandler(handler)
     log.setLevel(logging.INFO)
     log.propagate = False
-ModelCall = Callable[[int, int, int], object]
+ModelCall = Callable[[Mapping[str, int | float | None]], object]
 
 
 class Calls:
@@ -74,9 +75,12 @@ class ConfirmIn(BaseModel):
 
 class TryIn(BaseModel):
     card_id: str | None = Field(default=None, min_length=1, max_length=40)
+    shop_id: str | None = Field(default=None, min_length=1, max_length=40)
     payments_1h: int | None = Field(default=None, ge=0, le=1000)
     amount_1h: int | None = Field(default=None, ge=0)
     amount: int = Field(gt=0, le=10_000_000_000)
+    usual_amount: int | None = Field(default=None, gt=0, le=10_000_000_000)
+    known_shop: bool = False
 
     @model_validator(mode="after")
     def card_or_counts(self) -> "TryIn":
@@ -112,6 +116,15 @@ def usable(value: object) -> float | None:
     return points
 
 
+def number_or_none(value: object) -> float | None:
+    if not isinstance(value, int | float) or isinstance(value, bool):
+        return None
+    number = float(value)
+    if math.isnan(number):
+        return None
+    return number
+
+
 def sagemaker_call(endpoint: str) -> ModelCall:
     client = boto3.client(
         "sagemaker-runtime",
@@ -122,11 +135,14 @@ def sagemaker_call(endpoint: str) -> ModelCall:
         ),
     )
 
-    def call(payments_now: int, amount_now: int, amount: int) -> object:
+    def call(figures: Mapping[str, int | float | None]) -> object:
+        names = list(figures)
         answer = client.invoke_endpoint(
             EndpointName=endpoint,
             ContentType="application/json",
-            Body=json.dumps({"rows": [[payments_now, amount_now, amount]]}),
+            Body=json.dumps(
+                {"columns": names, "rows": [[figures[name] for name in names]]}
+            ),
         )
         body = json.loads(answer["Body"].read())
         scores = body["scores"]
@@ -159,12 +175,31 @@ def stored_json(found: Stored | None) -> dict[str, Any] | None:
     if found is None:
         return None
     counted = None if found.counted_at is None else found.counted_at.isoformat()
+    habits = None if found.habits_at is None else found.habits_at.isoformat()
+    shops = None if found.shops_30d is None else len(found.shops_30d)
     return {
         "payments_1h": found.payments_1h,
         "amount_1h": found.amount_1h,
         "counted_at": counted,
         "expired": found.expired,
+        "payments_30d": found.payments_30d,
+        "amount_30d": found.amount_30d,
+        "shops_30d": shops,
+        "habits_at": habits,
     }
+
+
+def typed_store(body: TryIn) -> Stored:
+    return Stored(
+        body.payments_1h,
+        body.amount_1h,
+        counted_at=None,
+        expired=False,
+        payments_30d=None if body.usual_amount is None else 1,
+        amount_30d=body.usual_amount,
+        shops_30d=(TYPED_SHOP,) if body.known_shop else None,
+        habits_at=None,
+    )
 
 
 def create_app(
@@ -192,7 +227,20 @@ def create_app(
     def both_answer() -> bool:
         try:
             look_up(state["store"], "c0", datetime.now(UTC))
-            return usable(state["model"](1, 1, 1)) is not None
+            return (
+                usable(
+                    state["model"](
+                        {
+                            "payments_now": 1,
+                            "amount_now": 1,
+                            "amount": 1,
+                            "times_usual": None,
+                            "known_shop": 0,
+                        }
+                    )
+                )
+                is not None
+            )
         except Exception as error:
             log.warning("not ready: %s", error)
             return False
@@ -222,19 +270,20 @@ def create_app(
         amount: int,
         card_id: str | None,
         store_ms: int,
+        shop_id: str | None = None,
         payment_id: str | None = None,
     ) -> dict[str, Any]:
         started = time.perf_counter()
-        row = None if found is None else numbers(found, amount).iloc[0]
-        figures = (
-            None
-            if row is None
-            else {
+        row = None if found is None else numbers(found, amount, shop_id).iloc[0]
+        figures: dict[str, int | float | None] | None = None
+        if row is not None:
+            figures = {
                 "payments_now": int(row["payments_now"]),
                 "amount_now": int(row["amount_now"]),
                 "amount": int(row["amount"]),
+                "times_usual": number_or_none(row["times_usual"]),
+                "known_shop": int(row["known_shop"]),
             }
-        )
         points: float | None = None
         model_ms = 0
         why: str | None = "store" if found is None else None
@@ -243,11 +292,7 @@ def create_app(
             try:
                 raw = model_calls.run(
                     MODEL_SECONDS,
-                    lambda: state["model"](
-                        figures["payments_now"],
-                        figures["amount_now"],
-                        figures["amount"],
-                    ),
+                    lambda: state["model"](figures),
                 )
                 points = usable(raw)
             except Exception as error:
@@ -257,7 +302,8 @@ def create_app(
                 why = "model"
         asked_instead = False
         if points is None:
-            payments_now = None if figures is None else figures["payments_now"]
+            counted = None if figures is None else figures["payments_now"]
+            payments_now = counted if isinstance(counted, int) else None
             answer = by_rule(amount, payments_now, rule)
             decided = "rule"
         else:
@@ -335,7 +381,14 @@ def create_app(
     @app.post("/decide")
     def decide_card(body: DecideIn) -> dict[str, Any]:
         found, store_ms = lookup_card(body.card_id, body.paid_at)
-        answer = decide(found, body.amount, body.card_id, store_ms, body.payment_id)
+        answer = decide(
+            found,
+            body.amount,
+            body.card_id,
+            store_ms,
+            body.shop_id,
+            body.payment_id,
+        )
         figures = answer["numbers"]
         state["events"].payment(
             body.payment_id,
@@ -360,6 +413,8 @@ def create_app(
             limits.block_above,
             answer["milliseconds"]["total"],
             limits.ask_one_in,
+            None if figures is None else figures["times_usual"],
+            None if figures is None else figures["known_shop"],
         )
         return answer
 
@@ -377,10 +432,8 @@ def create_app(
     def decide_typed(body: TryIn) -> dict[str, Any]:
         if body.card_id is not None:
             found, store_ms = lookup_card(body.card_id, datetime.now(UTC))
-            return decide(found, body.amount, body.card_id, store_ms)
-        assert body.payments_1h is not None and body.amount_1h is not None
-        found = Stored(body.payments_1h, body.amount_1h, None, False)
-        return decide(found, body.amount, None, 0)
+            return decide(found, body.amount, body.card_id, store_ms, body.shop_id)
+        return decide(typed_store(body), body.amount, None, 0, TYPED_SHOP)
 
     return app
 

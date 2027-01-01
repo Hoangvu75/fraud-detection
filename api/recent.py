@@ -37,6 +37,8 @@ class Seen:
     card_id: Any
     amount: int
     payments_now: Any
+    times_usual: Any
+    known_shop: Any
     points: Any
     answer: str
     decided_by: Any
@@ -72,6 +74,8 @@ class Recent:
             card_id=row["card_id"],
             amount=int(row["amount"]),
             payments_now=row["payments_now"],
+            times_usual=row.get("times_usual"),
+            known_shop=row.get("known_shop"),
             points=row["points"],
             answer=str(row["answer"]),
             decided_by=row["decided_by"],
@@ -168,6 +172,8 @@ class Recent:
                 "card_id": seen.card_id,
                 "amount": seen.amount,
                 "payments_now": seen.payments_now,
+                "times_usual": seen.times_usual,
+                "known_shop": seen.known_shop,
                 "points": seen.points,
                 "answer": seen.answer,
                 "decided_by": seen.decided_by,

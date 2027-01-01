@@ -10,6 +10,8 @@ def test_only_non_unit_weights_change_the_model() -> None:
             "payments_now": [1, 2, 3, 4] * 100,
             "amount_now": [10, 20, 30, 40] * 100,
             "amount": 10,
+            "times_usual": 1.0,
+            "known_shop": 0,
             "fraud": [False, False, False, True] * 100,
             "weight": 1,
         }

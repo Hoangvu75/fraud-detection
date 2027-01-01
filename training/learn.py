@@ -3,7 +3,7 @@ from typing import Any
 import lightgbm as lgb
 import pandas as pd
 
-FEATURES = ["payments_now", "amount_now", "amount"]
+FEATURES = ["payments_now", "amount_now", "amount", "times_usual", "known_shop"]
 LABEL = "fraud"
 # Chosen on the last ten days of the learning period, never on the exam.
 SETTINGS: dict[str, Any] = {

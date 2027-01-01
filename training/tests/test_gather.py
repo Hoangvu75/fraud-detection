@@ -37,6 +37,7 @@ def test_gather_uses_only_complaints_and_replies_known_at_each_cutoff(
         {
             "payment_id": list("acbdfeg"),
             "card_id": "card",
+            "shop_id": "s1",
             "amount": [10, 20, 30, 10, 20, 30, 40],
             "paid_at": [start + second, start, start, exam + second, exam, exam, exam],
         }
@@ -68,6 +69,7 @@ def test_gather_uses_only_complaints_and_replies_known_at_each_cutoff(
     tables = {
         "fraud.payments": source(payments, 1),
         "fraud.card_1h": source(pd.DataFrame(), 2),
+        "fraud.card_30d": source(pd.DataFrame(), 6),
         "fraud.complaints": source(complaints, 3),
         "fraud.decisions": source(decisions, 4),
         "fraud.confirmations": source(replies, 5),
@@ -83,6 +85,9 @@ def test_gather_uses_only_complaints_and_replies_known_at_each_cutoff(
                 "payment_id": list("abc"),
                 "payments_1h": [0, 1, 2],
                 "amount_1h": [0, 5, 7],
+                "payments_30d": [pd.NA, pd.NA, pd.NA],
+                "amount_30d": [pd.NA, pd.NA, pd.NA],
+                "shops_30d": [None, None, None],
             }
         ),
         pd.DataFrame(
@@ -90,6 +95,9 @@ def test_gather_uses_only_complaints_and_replies_known_at_each_cutoff(
                 "payment_id": list("defg"),
                 "payments_1h": [3, 2, 1, 0],
                 "amount_1h": [90, 60, 40, 0],
+                "payments_30d": [pd.NA, pd.NA, pd.NA, pd.NA],
+                "amount_30d": [pd.NA, pd.NA, pd.NA, pd.NA],
+                "shops_30d": [None, None, None, None],
             }
         ),
     ] * 2
@@ -118,6 +126,8 @@ def test_gather_uses_only_complaints_and_replies_known_at_each_cutoff(
             "payments_now",
             "amount_now",
             "amount",
+            "times_usual",
+            "known_shop",
             "fraud",
             "weight",
         ]
@@ -142,6 +152,7 @@ def test_gather_uses_only_complaints_and_replies_known_at_each_cutoff(
         "exam_to": "2026-12-01",
         "payments_snapshot": "1",
         "card_1h_snapshot": "2",
+        "card_30d_snapshot": "6",
         "complaints_snapshot": "3",
         "decisions_snapshot": "4",
         "confirmations_snapshot": "5",

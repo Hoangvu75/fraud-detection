@@ -99,6 +99,8 @@ class Events:
         block_above: float,
         total_ms: int,
         ask_one_in: int,
+        times_usual: float | None,
+        known_shop: int | None,
     ) -> None:
         self._send(
             "decisions",
@@ -123,6 +125,8 @@ class Events:
                     "ask_one_in": (ask_one_in or None)
                     if decided_by == "model"
                     else None,
+                    "times_usual": times_usual,
+                    "known_shop": known_shop,
                 }
             ),
         )

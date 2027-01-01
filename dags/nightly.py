@@ -4,29 +4,11 @@ from typing import cast
 from zoneinfo import ZoneInfo
 
 from airflow.providers.amazon.aws.operators.sagemaker import SageMakerTrainingOperator
-from airflow.providers.cncf.kubernetes.operators.pod import KubernetesPodOperator
 from airflow.providers.standard.operators.latest_only import LatestOnlyOperator
 from airflow.sdk import DAG, task
-from pods import pod
+from pods import IMAGE, NIGHT, step
 
-NIGHT = "{{ logical_date.in_timezone('Asia/Ho_Chi_Minh').to_date_string() }}"
-IMAGE = "{{ var.value.training_image }}"
 FOLDER = f"s3://fraud-lake/nightly/{NIGHT}"
-
-
-def step(name: str, arguments: list[str], doc: str) -> KubernetesPodOperator:
-    return pod(
-        name,
-        arguments,
-        doc,
-        image=IMAGE,
-        command="python",
-        config_map="training",
-        user=1000,
-        memory_limit="2Gi",
-        retries=0 if name == "check" else 1,
-        gitops_key=name == "propose",
-    )
 
 
 with DAG(

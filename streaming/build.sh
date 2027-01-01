@@ -6,9 +6,11 @@ root="$(cd "$(dirname "$0")" && pwd)"
 
 mkdir -p "$HOME/.m2"
 # Maven writes under HOME, and that directory is not writable for an arbitrary user id.
+# The tests open a local table through Hadoop, which fails when the user id has no name.
 docker run --rm \
   --user "$(id -u):$(id -g)" \
   --env HOME=/tmp \
+  --volume /etc/passwd:/etc/passwd:ro \
   --volume "$root:/project" \
   --volume "$HOME/.m2:/maven" \
   --workdir /project \

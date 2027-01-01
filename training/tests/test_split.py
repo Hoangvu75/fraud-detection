@@ -1,37 +1,30 @@
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 
 import pytest
 
-from split import LABEL_WAIT, SPLIT, VIETNAM, Split, check
+from split import VIETNAM, Split, split_for
 
 
-def test_bounds_are_vietnam_midnights() -> None:
-    start, end = SPLIT.bounds(SPLIT.exam_from, SPLIT.exam_to)
+def test_original_exam() -> None:
+    split = split_for(date(2026, 12, 30))
+    assert split == Split(
+        learn_from=date(2026, 9, 1),
+        learn_to=date(2026, 10, 3),
+        exam_from=date(2026, 11, 1),
+        exam_to=date(2026, 12, 1),
+    )
+    _, start, end = split.periods()[1]
     assert start == datetime(2026, 11, 1, tzinfo=VIETNAM)
     assert end == datetime(2026, 12, 1, tzinfo=VIETNAM)
 
 
-def test_frozen_split_waits_long_enough() -> None:
-    check(SPLIT, datetime(2026, 12, 30, tzinfo=VIETNAM))
+def test_at_least_fourteen_days_to_learn() -> None:
+    assert split_for(date(2026, 12, 12)).learn_to == date(2026, 9, 15)
+    with pytest.raises(ValueError, match="14 days"):
+        split_for(date(2026, 12, 11))
 
 
-def test_learning_too_close_to_the_exam() -> None:
-    split = Split(
-        learn_from=date(2026, 9, 1),
-        learn_to=date(2026, 10, 4),
-        exam_from=date(2026, 11, 1),
-        exam_to=date(2026, 12, 1),
-    )
-    with pytest.raises(ValueError, match="learning ends"):
-        check(split, datetime(2026, 12, 30, tzinfo=VIETNAM))
-
-
-def test_exam_too_close_to_as_of() -> None:
-    as_of = datetime(2026, 12, 1, tzinfo=VIETNAM) + LABEL_WAIT - timedelta(seconds=1)
-    with pytest.raises(ValueError, match="exam ends"):
-        check(SPLIT, as_of)
-
-
-def test_as_of_needs_a_time_zone() -> None:
-    with pytest.raises(ValueError, match="time zone"):
-        check(SPLIT, datetime(2026, 12, 30))
+def test_exam_excludes_days_with_blocked_payments() -> None:
+    assert split_for(date(2027, 1, 30)).exam_to == date(2027, 1, 1)
+    with pytest.raises(ValueError, match="blocked payments"):
+        split_for(date(2027, 1, 31))

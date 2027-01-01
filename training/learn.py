@@ -20,6 +20,9 @@ def learn(payments: pd.DataFrame, settings: dict[str, Any]) -> lgb.Booster:
         {
             "objective": "binary",
             "deterministic": True,
+            "force_col_wise": True,
+            # The training machine has two. More threads than free cores slow each other down a lot.
+            "num_threads": 2,
             "verbosity": -1,
             **settings,
         },

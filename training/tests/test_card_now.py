@@ -83,7 +83,7 @@ def test_learning_matches_payment_id_not_row_order() -> None:
             }
         )
     )
-    result = for_learning(store, payments)  # type: ignore[arg-type]
+    result = for_learning(store, payments)
     assert store.asked is not None
     assert list(store.asked["event_timestamp"]) == [
         paid_at - STORE_DELAY,

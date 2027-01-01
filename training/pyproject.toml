@@ -11,6 +11,8 @@ dependencies = [
     "pyiceberg[glue,pyarrow]",
     "mlflow-skinny==3.19.0",
     "features",
+    "pandera[pandas]>=0.37.1",
+    "boto3>=1.44.23",
 ]
 
 [tool.uv.sources]

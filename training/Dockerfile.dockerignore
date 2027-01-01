@@ -1,0 +1,11 @@
+**
+!features/pyproject.toml
+!features/card_now.py
+!features/definitions.py
+!features/feature_store.yaml
+!training/pyproject.toml
+!training/uv.lock
+!training/*.py
+!training/thresholds.html
+!training/train
+!training/serve

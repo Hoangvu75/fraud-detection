@@ -11,7 +11,7 @@ COPY api/pyproject.toml api/uv.lock ./api/
 WORKDIR /app/api
 RUN uv sync --frozen --no-dev --no-install-project
 
-COPY api/decide.py api/app.py api/page.html ./
+COPY api/decide.py api/app.py api/events.py api/recent.py api/page.html ./
 
 ENV PATH="/app/api/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \

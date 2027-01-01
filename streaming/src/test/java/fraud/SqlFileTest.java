@@ -76,4 +76,21 @@ class SqlFileTest {
     assertTrue(statements.get(statements.size() - 1).startsWith("EXECUTE STATEMENT SET"));
     assertTrue(statements.get(statements.size() - 1).contains("INSERT INTO lake.fraud.complaints"));
   }
+
+  @Test
+  void joinedDecisionFilesKeepTheStatementSetTogether() {
+    String text = SqlFile.read("lake.sql") + "\n" + SqlFile.read("decisions.sql");
+    List<String> statements = SqlFile.split(text);
+    assertEquals(8, statements.size());
+    assertTrue(statements.get(0).startsWith("CREATE CATALOG lake"));
+    assertTrue(statements.get(1).startsWith("CREATE TABLE IF NOT EXISTS lake.fraud.card_1h"));
+    assertEquals("SET 'execution.checkpointing.interval' = '5 min'", statements.get(2));
+    assertTrue(statements.get(3).startsWith("CREATE TABLE decisions"));
+    assertTrue(statements.get(4).startsWith("CREATE TABLE confirmations"));
+    assertTrue(statements.get(5).startsWith("CREATE TABLE IF NOT EXISTS lake.fraud.decisions"));
+    assertTrue(statements.get(6).startsWith("CREATE TABLE IF NOT EXISTS lake.fraud.confirmations"));
+    assertTrue(statements.get(7).startsWith("EXECUTE STATEMENT SET"));
+    assertTrue(statements.get(7).contains("INSERT INTO lake.fraud.decisions"));
+    assertTrue(statements.get(7).contains("INSERT INTO lake.fraud.confirmations"));
+  }
 }

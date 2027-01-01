@@ -17,9 +17,11 @@ from botocore.config import Config
 from card_now import Stored, look_up, numbers, open_store
 from fastapi import FastAPI
 from fastapi.responses import HTMLResponse, JSONResponse
-from pydantic import BaseModel, Field
+from pydantic import AwareDatetime, BaseModel, Field, model_validator
 
 from decide import Limits, Rule, by_points, by_rule
+from events import Events
+from recent import Recent, watch
 
 STORE_SECONDS = 0.05
 MODEL_SECONDS = 0.05
@@ -57,14 +59,35 @@ class Calls:
 
 
 class DecideIn(BaseModel):
+    payment_id: str = Field(min_length=1, max_length=40)
     card_id: str = Field(min_length=1, max_length=40)
+    shop_id: str = Field(min_length=1, max_length=40)
     amount: int = Field(gt=0, le=10_000_000_000)
+    paid_at: AwareDatetime
+
+
+class ConfirmIn(BaseModel):
+    payment_id: str = Field(min_length=1, max_length=40)
+    card_id: str = Field(min_length=1, max_length=40)
+    confirmed: bool
 
 
 class TryIn(BaseModel):
-    payments_1h: int = Field(ge=0, le=1000)
-    amount_1h: int = Field(ge=0)
+    card_id: str | None = Field(default=None, min_length=1, max_length=40)
+    payments_1h: int | None = Field(default=None, ge=0, le=1000)
+    amount_1h: int | None = Field(default=None, ge=0)
     amount: int = Field(gt=0, le=10_000_000_000)
+
+    @model_validator(mode="after")
+    def card_or_counts(self) -> "TryIn":
+        counts = self.payments_1h is not None or self.amount_1h is not None
+        if self.card_id is not None and counts:
+            raise ValueError("card_id or the counts, not both")
+        if self.card_id is None and (
+            self.payments_1h is None or self.amount_1h is None
+        ):
+            raise ValueError("card_id or both counts")
+        return self
 
 
 def read_settings() -> tuple[str, str, Limits, Rule]:
@@ -143,6 +166,8 @@ def stored_json(found: Stored | None) -> dict[str, Any] | None:
 def create_app(
     store: Any = None,
     model: ModelCall | None = None,
+    events: Any = None,
+    recent: Any = None,
     endpoint: str | None = None,
     version: str | None = None,
     limits: Limits | None = None,
@@ -150,7 +175,13 @@ def create_app(
 ) -> FastAPI:
     if endpoint is None or version is None or limits is None or rule is None:
         endpoint, version, limits, rule = read_settings()
-    state: dict[str, Any] = {"store": store, "model": model, "ready": False}
+    state: dict[str, Any] = {
+        "store": store,
+        "model": model,
+        "events": events,
+        "recent": recent,
+        "ready": False,
+    }
     store_calls = Calls()
     model_calls = Calls()
 
@@ -170,8 +201,15 @@ def create_app(
             refresh_later(state["store"])
         if state["model"] is None:
             state["model"] = sagemaker_call(endpoint)
+        if state["events"] is None:
+            state["events"] = Events()
+        if state["recent"] is None:
+            fresh = Recent()
+            state["recent"] = fresh
+            watch(fresh)
         state["ready"] = both_answer()
         yield
+        state["events"].close()
 
     app = FastAPI(lifespan=lifespan)
 
@@ -249,6 +287,18 @@ def create_app(
         )
         return body
 
+    def lookup_card(card_id: str, paid_at: datetime) -> tuple[Stored | None, int]:
+        started = time.perf_counter()
+        found: Stored | None = None
+        try:
+            found = store_calls.run(
+                STORE_SECONDS,
+                lambda: look_up(state["store"], card_id, paid_at),
+            )
+        except Exception as error:
+            log.warning("store: %s", error)
+        return found, round((time.perf_counter() - started) * 1000)
+
     @app.get("/", response_class=HTMLResponse)
     def page() -> str:
         return Path(__file__).with_name("page.html").read_text()
@@ -266,22 +316,57 @@ def create_app(
             return JSONResponse({"status": "ready"})
         return JSONResponse({"status": "waiting for the model"}, status_code=503)
 
+    @app.get("/recent")
+    def recent_page() -> dict[str, Any]:
+        summary: dict[str, Any] = state["recent"].summary(datetime.now(UTC))
+        return summary
+
     @app.post("/decide")
     def decide_card(body: DecideIn) -> dict[str, Any]:
-        started = time.perf_counter()
-        found: Stored | None = None
-        try:
-            found = store_calls.run(
-                STORE_SECONDS,
-                lambda: look_up(state["store"], body.card_id, datetime.now(UTC)),
-            )
-        except Exception as error:
-            log.warning("store: %s", error)
-        store_ms = round((time.perf_counter() - started) * 1000)
-        return decide(found, body.amount, body.card_id, store_ms)
+        found, store_ms = lookup_card(body.card_id, body.paid_at)
+        answer = decide(found, body.amount, body.card_id, store_ms)
+        figures = answer["numbers"]
+        state["events"].payment(
+            body.payment_id,
+            body.card_id,
+            body.shop_id,
+            body.amount,
+            body.paid_at,
+        )
+        state["events"].decision(
+            body.payment_id,
+            body.card_id,
+            datetime.now(UTC),
+            answer["answer"],
+            answer["decided_by"],
+            answer["why_rule"],
+            None if figures is None else figures["payments_now"],
+            None if figures is None else figures["amount_now"],
+            body.amount,
+            answer["points"],
+            answer["model_version"],
+            limits.ask_above,
+            limits.block_above,
+            answer["milliseconds"]["total"],
+        )
+        return answer
+
+    @app.post("/confirm")
+    def confirm(body: ConfirmIn) -> dict[str, Any]:
+        state["events"].confirmation(
+            body.payment_id,
+            body.card_id,
+            body.confirmed,
+            datetime.now(UTC),
+        )
+        return {}
 
     @app.post("/try")
     def decide_typed(body: TryIn) -> dict[str, Any]:
+        if body.card_id is not None:
+            found, store_ms = lookup_card(body.card_id, datetime.now(UTC))
+            return decide(found, body.amount, body.card_id, store_ms)
+        assert body.payments_1h is not None and body.amount_1h is not None
         found = Stored(body.payments_1h, body.amount_1h, None, False)
         return decide(found, body.amount, None, 0)
 

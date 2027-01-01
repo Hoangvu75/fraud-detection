@@ -1,6 +1,24 @@
 from airflow.providers.cncf.kubernetes.operators.pod import KubernetesPodOperator
 from kubernetes.client import models as k8s
 
+NIGHT = "{{ logical_date.in_timezone('Asia/Ho_Chi_Minh').to_date_string() }}"
+IMAGE = "{{ var.value.training_image }}"
+
+
+def step(name: str, arguments: list[str], doc: str) -> KubernetesPodOperator:
+    return pod(
+        name,
+        arguments,
+        doc,
+        image=IMAGE,
+        command="python",
+        config_map="training",
+        user=1000,
+        memory_limit="2Gi",
+        retries=0 if name == "check" else 1,
+        gitops_key=name == "propose",
+    )
+
 
 def pod(
     name: str,

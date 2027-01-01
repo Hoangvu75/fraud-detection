@@ -75,7 +75,7 @@ class Lake:
         return self._rows(
             "fraud.complaints",
             f"reported_at < '{as_of.isoformat()}'",
-            ("payment_id",),
+            ("payment_id", "reported_at"),
         )
 
     def decisions_between(self, start: datetime, as_of: datetime) -> pd.DataFrame:

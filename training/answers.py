@@ -3,22 +3,24 @@ from math import fsum
 import pandas as pd
 
 
+def latest_by_payment(rows: pd.DataFrame, time: str) -> pd.DataFrame:
+    return (
+        rows.sort_values(time, kind="stable")
+        .drop_duplicates("payment_id", keep="last")
+        .set_index("payment_id")
+    )
+
+
 def answers(
     payments: pd.DataFrame,
     complaints: pd.DataFrame,
     decisions: pd.DataFrame,
     confirmations: pd.DataFrame,
 ) -> tuple[pd.DataFrame, dict[str, int | float]]:
-    latest = decisions.sort_values("decided_at", kind="stable").drop_duplicates(
-        "payment_id", keep="last"
-    )
-    replies = confirmations.sort_values("answered_at", kind="stable").drop_duplicates(
-        "payment_id", keep="last"
-    )
-    rows = payments[["payment_id"]].join(
-        latest.set_index("payment_id"), on="payment_id"
-    )
-    confirmed = rows["payment_id"].map(replies.set_index("payment_id")["confirmed"])
+    latest = latest_by_payment(decisions, "decided_at")
+    replies = latest_by_payment(confirmations, "answered_at")
+    rows = payments[["payment_id"]].join(latest, on="payment_id")
+    confirmed = rows["payment_id"].map(replies["confirmed"])
     answer = rows["answer"].fillna("pass")
     asked = answer == "ask"
     blocked = answer == "block"

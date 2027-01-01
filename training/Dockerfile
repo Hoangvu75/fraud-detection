@@ -14,7 +14,7 @@ COPY training/pyproject.toml training/uv.lock ./training/
 WORKDIR /app/training
 RUN uv sync --frozen --no-dev
 
-COPY training/*.py training/thresholds.html ./
+COPY training/*.py training/thresholds.html training/watch.html ./
 COPY --chmod=755 training/train training/serve ./
 
 # SageMaker writes /opt/ml as root; Kubernetes sets the pod user.

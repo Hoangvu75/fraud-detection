@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chuông báo sớm</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --surface: #ffffff;
+  --text: #191919;
+  --second: #666666;
+  --accent: #257de0;
+  --grid: #e6e6e6;
+  --warning: #b64114;
+  background: var(--surface);
+  color: var(--text);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface: #191919;
+    --text: #efefef;
+    --second: #9c9c9c;
+    --accent: #338ced;
+    --grid: #333333;
+    --warning: #ffab75;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  font-family: system-ui, sans-serif;
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 20px 24px 40px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+h1 { font-size: 1.6rem; font-weight: 600; margin: 0 0 6px; }
+h2 { font-size: 1.05rem; font-weight: 600; margin: 28px 0 4px; }
+p { margin: 0; }
+.lead, .legend, th { color: var(--second); }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 14px; font-size: .9rem; }
+.legend span { display: flex; align-items: center; gap: 7px; }
+.dot { width: 6px; height: 6px; background: var(--second); border-radius: 50%; }
+.line { width: 22px; border-top: 3px solid var(--accent); }
+.chart { position: relative; }
+svg { display: block; width: 100%; touch-action: pan-y; }
+svg text { font: 12px system-ui, sans-serif; fill: var(--second); }
+svg .start {
+  fill: var(--warning);
+  font-weight: 600;
+  stroke: var(--surface);
+  stroke-width: 4;
+  paint-order: stroke;
+}
+.tip {
+  position: absolute;
+  pointer-events: none;
+  top: 8px;
+  width: max-content;
+  max-width: 100%;
+  padding: 8px 12px;
+  font-size: .85rem;
+  border: 1px solid var(--grid);
+  border-radius: 6px;
+  background: var(--surface);
+  white-space: pre-line;
+}
+.state { font-size: .95rem; font-weight: 600; }
+.warning { color: var(--warning); }
+details { margin-top: 26px; }
+summary { cursor: pointer; font-weight: 600; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; white-space: nowrap; }
+th, td { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--grid); }
+th[colspan] { text-align: center; }
+th:first-child, td:first-child { position: sticky; left: 0; text-align: left; background: var(--surface); }
+th[colspan], td:nth-child(3), td:nth-child(8) { border-left: 1px solid var(--grid); }
+@media (max-width: 540px) {
+  body { padding: 16px 12px 32px; }
+  .legend { gap: 4px 12px; font-size: .82rem; }
+}
+</style>
+</head>
+<body>
+<h1>Chuông báo sớm</h1>
+<p class="lead">Chuông reo khi trung bình 7 ngày có số liệu gần nhất tăng bất thường so với những ngày trước đó.</p>
+<div class="legend">
+  <span><i class="dot"></i>Từng ngày</span>
+  <span><i class="line"></i>Trung bình 7 ngày</span>
+  <span class="warning">▲ Chuông reo</span>
+</div>
+<section id="not_me">
+  <h2>Chủ thẻ nói: không phải tôi</h2>
+  <div class="chart">
+    <svg role="img" aria-label="Số lần chủ thẻ nói không phải tôi"></svg>
+    <div class="tip" hidden></div>
+  </div>
+  <p class="state"></p>
+</section>
+<section id="early_complaints">
+  <h2>Khiếu nại về trong 10 ngày</h2>
+  <div class="chart">
+    <svg role="img" aria-label="Số khiếu nại về trong 10 ngày"></svg>
+    <div class="tip" hidden></div>
+  </div>
+  <p class="state"></p>
+</section>
+<details>
+  <summary>Số liệu từng ngày</summary>
+  <div class="scroll">
+    <table>
+      <thead>
+        <tr><th>Ngày</th><th>Đã quyết định</th><th colspan="5">Chủ thẻ nói: không phải tôi</th><th colspan="5">Khiếu nại về trong 10 ngày</th></tr>
+        <tr><th></th><th>Lần quẹt</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</details>
+<script>
+const data = __DATA__;
+const format = new Intl.NumberFormat("vi-VN", {maximumFractionDigits: 2});
+const number = value => value === null ? "—" : format.format(value);
+const date = day => day.split("-").reverse().join("/");
+const shortDate = index => date(data[index].day).slice(0, 5);
+const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
+const last = data.length - 1;
+
+function draw(section, rows) {
+  const svg = section.querySelector("svg");
+  const tip = section.querySelector(".tip");
+  const width = svg.clientWidth;
+  const narrow = width < 540;
+  const left = 34, right = width - (narrow ? 76 : 124);
+  const span = Math.max(1, last);
+  const x = i => left + i * (right - left) / span;
+  const peak = Math.max(1, ...rows.flatMap(row => [row.rate, row.week, row.limit]));
+  const scale = 10 ** Math.floor(Math.log10(peak / 4));
+  const step = scale * [1, 2, 2.5, 5, 10].find(n => n * scale >= peak / 4);
+  const ticks = Math.ceil(peak / step);
+  const starts = [];
+  const ends = [];
+  rows.forEach((row, i) => {
+    if (!row.ring || rows[i - 1]?.ring) return;
+    const center = clamp(x(i), 70, width - 70);
+    let lane = 0;
+    while (ends[lane] > center - 70) lane++;
+    ends[lane] = center + 70;
+    starts.push({i, center, lane});
+  });
+  const top = 36 + ends.length * 20;
+  const bottom = top + (narrow ? 155 : 185);
+  const y = value => bottom - value / (ticks * step) * (bottom - top);
+  svg.setAttribute("height", bottom + 33);
+  svg.replaceChildren();
+  tip.hidden = true;
+  function add(tag, attributes, text = "") {
+    const element = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
+    element.textContent = text;
+    svg.appendChild(element);
+    return element;
+  }
+  add("text", {x: left, y: 15}, "trên 1.000 lần quẹt");
+  for (let i = 0; i <= ticks; i++) {
+    const height = y(i * step);
+    add("line", {x1: left, x2: right, y1: height, y2: height, stroke: "var(--grid)"});
+    add("text", {x: left - 7, y: height + 4, "text-anchor": "end"}, number(i * step));
+  }
+  const intervals = Math.min(last, Math.max(1, Math.floor((right - left) / 64)));
+  for (let tick = 0; tick <= intervals; tick++) {
+    const i = Math.round(tick * last / (intervals || 1));
+    add("text", {x: x(i), y: bottom + 21, "text-anchor": "middle"}, shortDate(i));
+  }
+  for (const {i, lane} of starts) {
+    add("line", {x1: x(i), x2: x(i), y1: 40 + lane * 20, y2: y(rows[i].week),
+      stroke: "var(--warning)", opacity: .45});
+  }
+  for (const {i, center, lane} of starts) {
+    add("text", {x: center, y: 35 + lane * 20, "text-anchor": "middle", class: "start"},
+      `Chuông reo ${shortDate(i)}`);
+  }
+  rows.forEach((row, i) => {
+    if (row.rate !== null) add("circle", {cx: x(i), cy: y(row.rate), r: 2.2,
+      fill: "var(--second)", opacity: .6});
+  });
+  function line(key, style) {
+    let previous = -1, path = "";
+    rows.forEach((row, i) => {
+      if (row[key] === null) return;
+      const gap = i - previous - 1;
+      const start = previous < 0 || gap > 7;
+      path += `${start ? "M" : "L"}${x(i)} ${y(row[key])}`;
+      if (start) path += "l0 0";
+      previous = i;
+    });
+    add("path", {d: path, fill: "none", "stroke-linejoin": "round", "stroke-linecap": "round", ...style});
+    return previous;
+  }
+  const end = line("limit", {stroke: "var(--second)", "stroke-width": 1.6, "stroke-dasharray": "5 5"});
+  if (end >= 0) {
+    const words = narrow ? ["mức reo", "chuông"] : ["mức reo chuông"];
+    words.forEach((word, i) => add("text", {
+      x: x(end) + 8, y: y(rows[end].limit) + (narrow ? -3 : 4) + i * 15
+    }, word));
+  }
+  line("week", {stroke: "var(--accent)", "stroke-width": 2.6});
+  rows.forEach((row, i) => {
+    if (!row.ring) return;
+    add("path", {d: `M${x(i)} ${y(row.week) - 6}l5 10h-10Z`, fill: "var(--warning)",
+      stroke: "var(--surface)", "stroke-width": 1});
+  });
+  const cursor = add("line", {y1: top, y2: bottom, stroke: "var(--second)", visibility: "hidden"});
+  function show(event) {
+    const offset = event.clientX - svg.getBoundingClientRect().left;
+    const i = clamp(Math.round((offset - left) * span / (right - left)), 0, last);
+    const row = rows[i];
+    cursor.setAttribute("x1", x(i));
+    cursor.setAttribute("x2", x(i));
+    cursor.setAttribute("visibility", "visible");
+    tip.textContent = [
+      `${date(data[i].day)}${row.ring ? " · Chuông reo" : ""}`,
+      `Đã quyết định: ${number(data[i].decided)} lần quẹt`,
+      `Trong ngày: ${number(row.rate)} trên 1.000`,
+      `Trung bình 7 ngày: ${number(row.week)}`,
+      `Mức thường ngày: ${number(row.usual)}`,
+      `Mức reo chuông: ${number(row.limit)}`,
+    ].join("\n");
+    tip.hidden = false;
+    const position = x(i) + 12 + tip.offsetWidth <= width ? x(i) + 12 : x(i) - tip.offsetWidth - 12;
+    tip.style.left = Math.max(0, position) + "px";
+  }
+  function hide() {
+    cursor.setAttribute("visibility", "hidden");
+    tip.hidden = true;
+  }
+  svg.onpointerdown = svg.onpointermove = show;
+  svg.onpointerleave = event => {
+    if (event.pointerType !== "touch") hide();
+  };
+  svg.onpointercancel = hide;
+  svg.onblur = hide;
+  svg.setAttribute("tabindex", "-1");
+  const state = section.querySelector(".state");
+  const ring = rows[last].ring;
+  state.classList.toggle("warning", ring === true);
+  state.textContent = ring === null ? "Chưa đủ ngày để so sánh"
+    : ring ? `Chuông đang reo từ ${shortDate(starts.at(-1).i)}` : "Bình thường";
+}
+
+const body = document.querySelector("tbody");
+const days = data.map(row => {
+  const day = body.insertRow();
+  day.insertCell().textContent = date(row.day);
+  day.insertCell().textContent = number(row.decided);
+  return day;
+});
+for (const section of document.querySelectorAll("section")) {
+  const name = section.id;
+  const rows = data.map(row => ({
+    rate: row[name], week: row[name + "_week"], usual: row[name + "_usual"],
+    limit: row[name + "_limit"], ring: row[name + "_ring"],
+  }));
+  const header = document.querySelector("thead tr:last-child");
+  for (const label of ["Trong ngày", "7 ngày", "Thường ngày", "Mức reo", "Chuông"]) {
+    const cell = document.createElement("th");
+    cell.textContent = label;
+    header.appendChild(cell);
+  }
+  rows.forEach((row, i) => {
+    for (const value of [row.rate, row.week, row.usual, row.limit]) {
+      days[i].insertCell().textContent = number(value);
+    }
+    const state = days[i].insertCell();
+    state.textContent = row.ring === null ? "—" : row.ring ? "▲ Reo" : "Không";
+    if (row.ring) state.className = "warning";
+  });
+  draw(section, rows);
+  window.addEventListener("resize", () => draw(section, rows));
+}
+</script>
+</body>
+</html>

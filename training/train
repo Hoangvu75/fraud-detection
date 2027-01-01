@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-import sys
 from pathlib import Path
 
 import pandas as pd
@@ -9,6 +8,7 @@ from learn import SETTINGS, learn
 
 def train() -> None:
     table = pd.read_parquet("/opt/ml/input/data/train/payments.parquet")
+    print(f"{len(table)} payments, {table['fraud'].sum()} frauds")
     model = learn(table, SETTINGS)
     # AWS makes this folder, Floci does not
     folder = Path("/opt/ml/model")
@@ -23,7 +23,8 @@ def main() -> None:
         reason = Path("/opt/ml/output/failure")
         reason.parent.mkdir(parents=True, exist_ok=True)
         reason.write_text(str(error))
-        sys.exit(1)
+        # Floci does not read that file, so the reason must be in the log as well
+        raise
 
 
 if __name__ == "__main__":

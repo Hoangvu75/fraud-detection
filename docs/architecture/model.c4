@@ -80,13 +80,13 @@ model {
 
     feast = service 'Feast: danh mục' {
       #running
-      description 'Tên, kiểu và nơi cất của từng feature. Số liệu không đi qua đây. push.py, API và lúc train dùng cùng định nghĩa.'
+      description 'Tên, kiểu và nơi cất của từng feature: số đếm 1 giờ (card_1h) và thói quen 30 ngày (card_30d). Số liệu không đi qua đây. push.py, Airflow, API và lúc train dùng cùng định nghĩa.'
       link http://feast.localhost
     }
 
     airflow = service 'Airflow' {
       #running
-      description 'Mỗi đêm lúc 02:00 chạy DAG nightly: gom dữ liệu, kiểm tra, train, cho thi cùng đề với model đang dùng. Đỡ thiệt hại ít nhất 3% thì mở pull request. Mỗi lần chạy thuộc về một đêm và chỉ dùng những gì đã biết tới đêm đó. Lúc 01:00 chạy DAG watch: hai chuông báo sớm khi kẻ gian đông lên, không cần chờ đủ khiếu nại. Lúc 03:00 chạy DAG compact: gom các file nhỏ trong fraud-lake.'
+      description 'Mỗi đêm lúc 00:15 chạy DAG habits: tính thói quen 30 ngày của từng thẻ (mức tiêu thường ngày, các cửa hàng quen), cất vào fraud-lake rồi chép sang DynamoDB. Lúc 02:00 chạy DAG nightly: gom dữ liệu, kiểm tra, train, cho thi cùng đề với model đang dùng. Đỡ thiệt hại ít nhất 3% thì mở pull request. Mỗi lần chạy thuộc về một đêm và chỉ dùng những gì đã biết tới đêm đó. Lúc 01:00 chạy DAG watch: hai chuông báo sớm khi kẻ gian đông lên, không cần chờ đủ khiếu nại. Lúc 03:00 chạy DAG compact: gom các file nhỏ trong fraud-lake.'
       icon tech:airflow
       link http://airflow.localhost
     }
@@ -190,7 +190,7 @@ model {
 
     dynamodb = store 'DynamoDB' {
       #running
-      description 'Chỉ giữ số mới nhất của từng thẻ. Mỗi lần ghi thì đè. Đọc trong vài mili giây khi thẻ được dùng.'
+      description 'Chỉ giữ số mới nhất của từng thẻ: số đếm 1 giờ do Flink, thói quen 30 ngày do Airflow mỗi đêm. Mỗi lần ghi thì đè. Đọc trong vài mili giây khi thẻ được dùng.'
       technology 'DynamoDB'
       icon aws:dynamo-db
     }
@@ -202,7 +202,7 @@ model {
 
       lake = bucket 'S3: fraud-lake' {
         #running
-        description 'Bảng Iceberg giữ toàn bộ lịch sử, dùng để train. Trước 30/12 nạp một lần; từ đó Flink ghi giao dịch, khiếu nại và kết quả đếm, còn job cất câu trả lời ghi decisions và confirmations. Mỗi đêm các file nhỏ được gom thành một file lớn.'
+        description 'Bảng Iceberg giữ toàn bộ lịch sử, dùng để train. Trước 30/12 nạp một lần; từ đó Flink ghi giao dịch, khiếu nại và kết quả đếm, còn job cất câu trả lời ghi decisions và confirmations. Mỗi đêm Airflow thêm thói quen của từng thẻ, và gom các file nhỏ thành một file lớn.'
         technology 'S3'
         icon aws:simple-storage-service
       }
@@ -268,7 +268,8 @@ model {
   eks.flink .running aws.s3.checkpoints 'lưu trạng thái'
   eks.flink_decisions .running aws.s3.lake 'câu trả lời và xác nhận, mỗi 5 phút'
   eks.airflow .running aws.training 'gọi train, chờ xong'
-  eks.airflow .running aws.s3.lake 'gom thành bảng học và bảng thi của đêm đó'
+  eks.airflow .running aws.s3.lake 'tính thói quen của từng thẻ; gom thành bảng học và bảng thi của đêm đó'
+  eks.airflow .running aws.dynamodb 'chép thói quen mới nhất, bằng thư viện Feast'
   aws.s3.lake .running aws.training 'bảng học'
   aws.training .running aws.s3.lake 'file model của đêm đó'
   eks.airflow .running eks.mlflow 'điểm thi và model của đêm đó'

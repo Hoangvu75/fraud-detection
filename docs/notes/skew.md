@@ -34,6 +34,10 @@ Công thức nằm trong `features/card_now.py`, hàm `with_this_payment`:
 - `payments_now` = số lần trong kho + 1
 - `amount_now` = tổng tiền trong kho + số tiền lần này
 - `amount` = số tiền lần này
+- `times_usual` = số tiền lần này chia cho mức trung bình 30 ngày của thẻ
+- `known_shop` = 1 nếu cửa hàng này có trong danh sách 30 ngày của thẻ
+
+Hai dòng cuối thêm ngày 01/01/2027, xem [habits.md](habits.md).
 
 Hai lối vào, cùng một công thức:
 

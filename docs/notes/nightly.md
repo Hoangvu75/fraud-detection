@@ -50,6 +50,7 @@ Hai bảng và file model của mỗi đêm nằm ở `s3://fraud-lake/nightly/<
 
 - có ngày không có giao dịch nào, hoặc ít hơn 80% ngày bình thường (bình thường chỉ lệch nhau 3%);
 - có ngày tỉ lệ trộm ngoài khoảng 0,2% đến 4% (từ trước tới nay là 0,38% đến 1,92%). Một ngày không có khiếu nại nào thường là khiếu nại bị mất trên đường đi, không phải kẻ trộm nghỉ. Học ngày đó là dạy model rằng kẻ trộm là khách tốt;
+- có ngày hơn 20% lần quẹt thiếu thói quen của thẻ, tức là DAG `habits` không chạy, xem [habits.md](habits.md);
 - số liệu vô lý: trùng mã giao dịch, số tiền bằng 0, tổng trong một giờ nhỏ hơn lần quẹt này;
 - số lần được hỏi thay vì bị chặn lệch hẳn mức 1 trên 20, hoặc quá nhiều lần bị chặn mà không có ai đại diện: xem [blind.md](blind.md).
 

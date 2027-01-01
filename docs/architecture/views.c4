@@ -18,9 +18,10 @@ views {
     order 1
     description '''
       Các phần được xếp theo việc nó làm. Bấm vào một ô để xem nó là gì và nối với đâu.
-      Ba luồng chạy vào ba lúc khác nhau, nên mỗi luồng có số thứ tự riêng:
+      Bốn luồng chạy vào bốn lúc khác nhau, nên mỗi luồng có số thứ tự riêng:
       Số 1 đến 17: một lần quẹt thẻ. Xanh dương là lúc khách đang chờ, xanh lá là ghi và đếm. Cùng số với biểu đồ "Một lần quẹt thẻ", bấm nút trên nhãn số 1 để mở.
       Khiếu nại 1, 2: màu đỏ, nhiều ngày sau lần quẹt.
+      Thói quen 1, 2: màu hồng, mỗi đêm lúc 00:15.
       Đêm 1 đến 8: màu tím, mỗi đêm lúc 02:00. Cùng số với biểu đồ "Train model". Bước 6 và 7 là mở và duyệt pull request trên GitHub, không có trong hình này.
       Đang chạy: màu thường, nét liền.
       Chạy tay: màu hổ phách, nét đứt. Việc chạy được, nhưng bạn tự làm.
@@ -117,9 +118,14 @@ views {
     }
     // Every night: the numbers are those of the view training
     include eks.airflow -> aws.s3.lake with {
-      title 'Đêm 1. gom bảng học và bảng thi'
+      title 'Thói quen 1. tính 30 ngày vừa qua; Đêm 1. gom bảng học và bảng thi'
       color indigo
       navigateTo training
+    }
+    // Every night before that, for the payments of the next day
+    include eks.airflow -> aws.dynamodb with {
+      title 'Thói quen 2. chép số mới nhất'
+      color pink
     }
     include eks.airflow -> aws.training with {
       title 'Đêm 2. gọi train, chờ xong'
@@ -160,7 +166,7 @@ views {
     }
     eks.api <- aws.dynamodb 'lấy số mới nhất' {
       line solid
-      notes 'Đang chạy. DynamoDB giữ 4 lần và 4.048.000 đ. API đọc số đã biết từ trước, bằng thư viện Feast, rồi cộng lần quẹt này: 5 lần, 4.183.000 đ.'
+      notes 'Đang chạy. DynamoDB giữ 4 lần và 4.048.000 đ. API đọc số đã biết từ trước, bằng thư viện Feast, rồi cộng lần quẹt này: 5 lần, 4.183.000 đ. Cùng lúc đó nó đọc thói quen 30 ngày của thẻ, do Airflow tính lúc 00:15.'
     }
     eks.api -[running]-> aws.endpoint 'xin điểm' {
       notes 'Đang chạy. API xin điểm với 5 lần và 4.183.000 đ. Endpoint trả điểm ở bước sau.'

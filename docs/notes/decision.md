@@ -6,13 +6,13 @@
 
 Ví dụ thẻ c01901, lần quẹt thứ 5, số tiền 135.000 đ:
 
-1. **Mở sổ.** Đọc DynamoDB: thẻ này đã quẹt 4 lần, tổng 4.048.000 đ trong 1 giờ qua. Đợi tối đa 50 ms.
+1. **Mở sổ.** Đọc DynamoDB: thẻ này đã quẹt 4 lần, tổng 4.048.000 đ trong 1 giờ qua. Cùng lúc đó đọc thói quen 30 ngày của thẻ: mức tiêu trung bình và các cửa hàng quen. Đợi tối đa 50 ms.
 2. **Số có quá 1 giờ không?** Còn mới thì giữ, quá 1 giờ thì coi như 0.
-3. **Cộng lần quẹt này:** 5 lần, tổng 4.183.000 đ.
+3. **Cộng lần quẹt này:** 5 lần, tổng 4.183.000 đ. So với thói quen: gấp mấy lần mức thường ngày, chỗ quen hay chỗ lạ.
 4. **Hỏi model** ở SageMaker Endpoint: 0,2048. Đợi tối đa 50 ms.
 5. **So với hai ngưỡng** 0,0198 và 0,2771: nằm giữa, nên hỏi chủ thẻ.
 
-Bước 2 và 3 dùng đúng công thức lúc học, xem [skew.md](skew.md).
+Bước 2 và 3 dùng đúng công thức lúc học, xem [skew.md](skew.md). API luôn gửi đủ năm số kèm tên. Mỗi model chỉ lấy những số nó đã học: bản 1 lấy ba số đầu. Vì sao có hai số mới: [habits.md](habits.md).
 
 Điểm trên 0,2771 thì chặn. Nhưng trung bình cứ 20 lần như vậy, API chọn ngẫu nhiên 1 lần để hỏi thay vì chặn, và trang ghi **Hỏi (đáng lẽ chặn)**. Lý do: [blind.md](blind.md). Quẹt thử thì không có việc này.
 
@@ -34,8 +34,9 @@ Chết và trả lời chậm được coi như nhau, vì khách đứng ở qu�
 Muốn tự thử, chạy trong WSL rồi bấm lại các nút trên trang:
 
 ```sh
-docker stop floci-aws-sagemaker-endpoint-000000000000-us-east-1-fraud-1    # model chết
-docker start floci-aws-sagemaker-endpoint-000000000000-us-east-1-fraud-1   # model sống lại
+model=$(docker ps -q --filter name=sagemaker-endpoint)
+docker stop $model    # model chết
+docker start $model   # model sống lại
 ```
 
 ## Đã đo (01/01/2027, trên một laptop)
@@ -56,7 +57,7 @@ Khách giả lập hiện quẹt khoảng 1 lượt mỗi 8 giây. Mỗi lần �
 
 Sửa khối `model` trong `platform/decision/values.yaml` của repo `fraud-detection-gitops`: số bản, file, và hai ngưỡng. Ba thứ này đi cùng nhau, vì ngưỡng được chọn cho đúng một bản model.
 
-Merge xong, endpoint mới được dựng bên cạnh endpoint cũ. API chỉ chuyển sang khi model mới đã trả lời được, rồi endpoint cũ mới bị xoá. Muốn quay lại bản trước thì revert pull request đó.
+Merge xong, endpoint mới được dựng bên cạnh endpoint cũ. Tên của nó gồm số bản model và 7 ký tự đầu của commit đã tạo image, vì SageMaker không sửa được một model đang có. API chỉ chuyển sang khi model mới đã trả lời được, rồi endpoint cũ mới bị xoá. Muốn quay lại bản trước thì revert pull request đó.
 
 ## Sau khi trả lời
 
@@ -77,7 +78,7 @@ Máy tắt hoặc API không trả lời được thì lần quẹt vẫn đi qu
 Xem trong DBX, `S3: Iceberg`:
 
 ```sql
-select d.decided_at, d.card_id, d.amount, d.payments_now, d.points, d.answer, c.confirmed
+select d.decided_at, d.card_id, d.amount, d.payments_now, d.times_usual, d.known_shop, d.points, d.answer, c.confirmed
 from fraud.decisions d left join fraud.confirmations c using (payment_id)
 where d.answer <> 'pass'
 order by d.decided_at desc

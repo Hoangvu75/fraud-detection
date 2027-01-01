@@ -1,4 +1,6 @@
 specification {
+  color pink #DB2777
+
   element actor {
     style {
       shape person

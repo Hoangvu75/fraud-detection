@@ -62,7 +62,7 @@ Tiền mất thì thế nào cũng có người gọi điện.
 
 Ô đỏ trong DAG `watch` không phải lỗi chương trình, mà là câu "kẻ gian đang đông lên". Nó không tự đổi model và không dừng `nightly`.
 
-Chưa có câu trả lời tự động. Từ 18/12 tới 08/01, số tiền mất nhiều hơn mọi khi là 553 triệu, nên phản ứng nhanh là đáng. Phản ứng thế nào là phần tiếp theo của Phase 6.
+Việc tiếp theo là của người: mở những vụ vừa bị báo ra xem, và hỏi model đang thiếu thông tin gì. Từ 18/12 tới 08/01, số tiền mất nhiều hơn mọi khi là 553 triệu, nên làm sớm là đáng. Với đợt tháng 12, câu trả lời là thêm hai feature về thói quen của thẻ: [habits.md](habits.md).
 
 ## Khi nào chuông bắt đầu chạy thật
 

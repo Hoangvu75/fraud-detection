@@ -10,6 +10,8 @@ with DAG(
     start_date=datetime(2027, 1, 1, tzinfo=ZoneInfo("Asia/Ho_Chi_Minh")),
     catchup=False,
     max_active_runs=1,
+    # A cluster built anew would otherwise wait for someone to switch the DAG on.
+    is_paused_upon_creation=False,
     max_active_tasks=1,
     tags=["lake"],
     default_args={

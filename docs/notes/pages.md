@@ -6,11 +6,11 @@
 | Floci (S3, EKS, RDS, DynamoDB, SageMaker, Athena, Secrets Manager) | http://localhost:4566/_floci/ui | Danh sách tài nguyên AWS đang có | Không |
 | Iceberg, RDS, DynamoDB, Kafka | http://dbx.localhost | Dữ liệu bên trong từng nơi | Mật khẩu, lệnh 1 |
 | Argo CD | http://argocd.localhost | Những gì đang chạy trên EKS | `admin`, lệnh 2 |
-| **API quyết định** | http://decision.localhost | Quẹt thử một thẻ, xem từng bước ra câu trả lời. Giải thích ở [decision.md](decision.md) | Không |
+| **API quyết định** | http://decision.localhost | Khách đang quẹt và câu trả lời, kèm chỗ quẹt thử một thẻ. Giải thích ở [decision.md](decision.md) | Không |
 | MLflow | http://mlflow.localhost | Các lần train và model đã đăng ký | Không |
 | Feast | http://feast.localhost | Danh sách feature, và mỗi feature lấy từ đâu | Không |
 | Airflow | http://airflow.localhost | Các DAG và lần chạy | `admin`, lệnh 3 |
-| Flink | http://flink.localhost | Các job đang chạy | Không |
+| Flink | http://flink.localhost và http://flink-decisions.localhost | Job đếm, và job cất câu trả lời | Không |
 
 Chạy trong WSL:
 
@@ -29,9 +29,10 @@ kubectl --kubeconfig ~/.kube/fraud -n airflow get secret login -o jsonpath='{.da
 |---|---|---|
 | S3: Iceberg | `fraud` → Views → `payments`, `cards`, `shops`, `complaints` | Lịch sử đầy đủ, dùng để train. Flink ghi thêm mỗi 5 phút |
 | S3: Iceberg | `fraud` → Views → `card_1h` | Kết quả Flink đếm cho từng giao dịch, từ 01/09. Feast đọc lịch sử ở đây |
+| S3: Iceberg | `fraud` → Views → `decisions`, `confirmations` | Câu trả lời của API kèm số model đã nhìn thấy, và chủ thẻ có xác nhận không. Từ 01/01/2027 |
 | S3: Iceberg | `simulator` → Views → `truth` | Đáp án thật của simulator. Không feature nào được đọc bảng này |
 | DynamoDB | `fraud.card_1h` | Feature mới nhất của từng thẻ, dùng lúc quyết định. Feast mã hoá cả tên thẻ lẫn giá trị, nên nhìn thẳng vào đây không đọc được |
-| MSK: Kafka | Topics → `payments` (giao dịch vào), `complaints` (khiếu nại), `card_1h` (kết quả Flink đếm) → Messages | Dòng sự kiện, có tin mới sau vài giây |
+| MSK: Kafka | Topics → `payments` (từng lần quẹt), `decisions` (câu trả lời), `confirmations` (chủ thẻ xác nhận), `complaints` (khiếu nại), `card_1h` (kết quả Flink đếm) → Messages | Dòng sự kiện, có tin mới sau vài giây |
 | RDS: mlflow | `public` → Tables | Nơi MLflow cất điểm số. Xem trên trang MLflow dễ hơn |
 
 Tìm theo từ khóa trong Kafka không đủ: DBX chỉ quét tối đa 5.000 tin nhắn, nên với thẻ `c01901` nó ra 6 dòng thay vì 12. Muốn tìm đủ thì bấm đúp vào `S3: Iceberg` rồi chạy:

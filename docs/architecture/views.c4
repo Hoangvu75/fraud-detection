@@ -23,13 +23,13 @@ views {
       Chưa có: màu xám, viền đứt, mờ. Mô tả ghi phase, ví dụ Phase 7.
     '''
 
-    include customer, eks.simulator
+    include eks.simulator
 
     group 'Trả lời khách, trong 0,1 giây' {
       include eks.api, aws.endpoint
     }
-    group 'Đếm liên tục' {
-      include aws.kafka.payments, aws.kafka.complaints, eks.flink, aws.kafka.counts, eks.push, eks.feast
+    group 'Đếm và ghi lại liên tục' {
+      include aws.kafka.payments, aws.kafka.complaints, aws.kafka.decisions, aws.kafka.confirmations, eks.flink, eks.flink_decisions, aws.kafka.counts, eks.push, eks.feast
     }
     group 'Cất số liệu' {
       include aws.dynamodb, aws.s3.lake
@@ -40,6 +40,8 @@ views {
 
     // Grouped by what a part does: grouped by where it runs, the arrows cross everywhere
     exclude eks, aws, aws.kafka, aws.s3
+    exclude customer
+    exclude eks.simulator -> aws.kafka.payments
 
     autoLayout LeftRight 110 50
   }
@@ -52,11 +54,10 @@ views {
       API trả lời trước, bằng số đã biết. Việc đếm lần quẹt này xảy ra sau, và phục vụ lần sau.
       Đang chạy: màu thường, nét liền.
       Chạy tay: màu hổ phách, nét đứt. Việc chạy được, nhưng bạn tự làm.
-      Chưa có: màu xám, viền đứt, mờ. Mô tả ghi phase, ví dụ Phase 7.
     '''
 
-    customer -[manual]-> eks.api 'quẹt thẻ, chờ trả lời' {
-      notes 'Hiện bạn quẹt thử trên trang decision.localhost. Thẻ c01901, ngày 30/12 lúc 12:11, thanh toán 135.000 đ.'
+    eks.simulator -[running]-> eks.api 'quẹt thẻ, chờ trả lời' {
+      notes 'Bộ giả lập quẹt thẻ c01901, ngày 30/12 lúc 12:11, thanh toán 135.000 đ, rồi chờ trả lời.'
     }
     eks.api <- aws.dynamodb 'lấy số mới nhất' {
       line solid
@@ -69,12 +70,21 @@ views {
       line solid
       notes 'Đang chạy. Model cho 0,2048. Điểm nằm giữa hai ngưỡng 0,0198 và 0,2771, nên câu trả lời là "hỏi chủ thẻ". Quá 50 ms không trả lời thì API dùng luật tay.'
     }
-    customer <- eks.api 'trả lời' {
+    eks.simulator <- eks.api 'trả lời' {
       line solid
       notes 'Đang chạy. API trả lời trước: hỏi chủ thẻ. Khách không chờ Flink đếm.'
     }
-    eks.api -[planned]-> aws.kafka.payments 'ghi giao dịch và quyết định' {
-      notes 'Chưa có, phần sau của Phase 4. Hiện bộ giả lập tự ghi giao dịch vào Kafka.'
+    eks.api -[running]-> aws.kafka.payments 'từng lần quẹt' {
+      notes 'Đang chạy. API trả lời trước, rồi mới ghi. Ghi từng lần quẹt, kể cả lần bị chặn.'
+    }
+    eks.api -[running]-> aws.kafka.decisions 'câu trả lời' {
+      notes 'Đang chạy. API trả lời trước, rồi mới ghi câu trả lời cùng các số model đã nhìn thấy.'
+    }
+    eks.simulator -[running]-> eks.api 'chủ thẻ trả lời' {
+      notes 'Chỉ khi bị hỏi. Khách thật xác nhận 95%, kẻ trộm 10%.'
+    }
+    eks.api -[running]-> aws.kafka.confirmations 'chủ thẻ xác nhận hay không' {
+      notes 'Đang chạy. API ghi chủ thẻ có xác nhận hay không.'
     }
     aws.kafka.payments -[running]-> eks.flink 'đọc từng giao dịch' {
       notes 'Đang chạy. Flink đọc từng giao dịch.'
@@ -84,6 +94,9 @@ views {
     }
     eks.flink -[running]-> aws.s3.lake 'cất lại để train sau này' {
       notes 'Đang chạy. Việc này xảy ra mỗi 5 phút. Không ai chờ bước này.'
+    }
+    eks.flink_decisions -[running]-> aws.s3.lake 'cất câu trả lời' {
+      notes 'Đang chạy. Job này cất câu trả lời và xác nhận mỗi 5 phút. Không ai chờ bước này.'
     }
     aws.kafka.counts -[running]-> eks.push 'đọc kết quả' {
       notes 'Đang chạy. push.py đọc kết quả từ Kafka.'
@@ -123,7 +136,7 @@ views {
     title 'Code đi vào hệ thống thế nào'
     order 4
     description '''
-      Bạn merge pull request vào GitHub. Argo CD theo dõi nhánh main của repo gitops rồi áp dụng lên EKS. Repo fraud-detection đưa DAG cho Airflow, và image cho API quyết định, Flink, push.py, Feast cùng bộ giả lập.
+      Bạn merge pull request vào GitHub. Argo CD theo dõi nhánh main của repo gitops rồi áp dụng lên EKS. Repo fraud-detection đưa DAG cho Airflow, và image cho API quyết định, Flink, Flink cất câu trả lời, push.py, Feast cùng bộ giả lập.
       Đang chạy: màu thường, nét liền.
       Chưa có: màu xám, viền đứt, mờ. Mô tả ghi phase, ví dụ Phase 7.
     '''
@@ -131,18 +144,21 @@ views {
     include engineer, github, github.code, github.gitops, github.terraform
     include eks.argocd
     include eks.api, eks.sagemaker, aws.endpoint
-    include eks.simulator, eks.flink, eks.push, eks.airflow, eks.mlflow, eks.feast, eks.dbx, eks.eso, eks.gateway
+    include eks.simulator, eks.flink, eks.flink_decisions, eks.push, eks.airflow, eks.mlflow, eks.feast, eks.dbx, eks.eso, eks.gateway
 
     exclude eks.eso -> eks.flink
+    exclude eks.eso -> eks.flink_decisions
     exclude eks.eso -> eks.push
     exclude eks.eso -> eks.simulator
     exclude eks.eso -> eks.airflow
     exclude eks.eso -> eks.mlflow
     exclude eks.eso -> eks.dbx
+    exclude eks.eso -> eks.api
     exclude engineer -> eks.gateway
     exclude eks.gateway -> eks.argocd
     exclude eks.gateway -> eks.airflow
     exclude eks.gateway -> eks.flink
+    exclude eks.gateway -> eks.flink_decisions
     exclude eks.gateway -> eks.mlflow
     exclude eks.gateway -> eks.feast
     exclude eks.gateway -> eks.dbx
@@ -156,14 +172,14 @@ views {
     title 'Secret nằm ở đâu'
     order 5
     description '''
-      Terraform tạo mật khẩu. External Secrets đọc Secrets Manager và tạo Secret cho sáu dịch vụ.
+      Terraform tạo mật khẩu. External Secrets đọc Secrets Manager và tạo Secret cho tám dịch vụ.
       Đang chạy: màu thường, nét liền.
       Chạy tay: màu hổ phách, nét đứt. Việc chạy được, nhưng bạn tự khởi động trong WSL.
       Chưa có: màu xám, viền đứt, mờ. Mô tả ghi phase, ví dụ Phase 7.
     '''
 
     include github.terraform, aws.secrets, eks.eso
-    include eks.simulator, eks.flink, eks.push, eks.airflow, eks.mlflow, eks.dbx
+    include eks.simulator, eks.flink, eks.flink_decisions, eks.push, eks.airflow, eks.mlflow, eks.dbx, eks.api
 
     autoLayout LeftRight 120 70
   }
@@ -179,12 +195,13 @@ views {
 
     include engineer, eks.gateway
     include eks.api
-    include eks.argocd, eks.airflow, eks.flink, eks.mlflow, eks.feast, eks.dbx, eks.diagrams
+    include eks.argocd, eks.airflow, eks.flink, eks.flink_decisions, eks.mlflow, eks.feast, eks.dbx, eks.diagrams
     include aws.rds, aws.dynamodb, aws.s3.lake, aws.kafka
 
     exclude eks.argocd -> eks.gateway
     exclude eks.argocd -> eks.airflow
     exclude eks.argocd -> eks.flink
+    exclude eks.argocd -> eks.flink_decisions
     exclude eks.argocd -> eks.mlflow
     exclude eks.argocd -> eks.feast
     exclude eks.argocd -> eks.dbx
@@ -193,8 +210,10 @@ views {
     exclude eks.airflow -> aws.rds
     exclude eks.mlflow -> aws.rds
     exclude eks.flink -> aws.s3.lake
+    exclude eks.flink_decisions -> aws.s3.lake
     exclude aws.kafka -> eks.flink
     exclude eks.flink -> aws.kafka
+    exclude aws.kafka -> eks.flink_decisions
     exclude eks.api -> aws.dynamodb
     exclude eks.api -> aws.kafka
 

@@ -1,6 +1,6 @@
 # API quyết định: trả lời một lần quẹt thẻ
 
-Đang chạy từ 01/01/2027 ở <http://decision.localhost>. Trang này cho quẹt thử và xem từng bước.
+Đang chạy từ 01/01/2027 ở <http://decision.localhost>. Phần trên của trang là khách đang quẹt, phần dưới cho bạn quẹt thử và xem từng bước. Lần quẹt thử không được ghi lại.
 
 ## Một lần quẹt đi qua đâu
 
@@ -56,6 +56,33 @@ Sửa khối `model` trong `platform/decision/values.yaml` của repo `fraud-det
 
 Merge xong, endpoint mới được dựng bên cạnh endpoint cũ. API chỉ chuyển sang khi model mới đã trả lời được, rồi endpoint cũ mới bị xoá. Muốn quay lại bản trước thì revert pull request đó.
 
-## Chưa có
+## Sau khi trả lời
 
-Giao dịch của khách giả lập chưa đi qua API, và câu trả lời chưa được ghi lại ở đâu. Đó là phần tiếp theo.
+Khách nhận câu trả lời trước, API ghi lại sau. Ghi vào ba topic của Kafka, rồi Flink cất vào S3 mỗi 5 phút:
+
+| Topic | Ghi gì |
+|---|---|
+| `payments` | Từng lần quẹt, **kể cả lần bị chặn**. Lúc học, model đếm mọi lần quẹt, nên giờ cũng phải đếm như vậy |
+| `decisions` | Câu trả lời, kèm đúng những số model đã nhìn thấy, điểm, bản model và hai ngưỡng |
+| `confirmations` | Chủ thẻ có xác nhận không |
+
+Khi bị hỏi, khách giả lập trả lời sau 5 đến 40 giây. Khách thật xác nhận 95%, kẻ trộm qua được 10%: đúng các giả định đã dùng khi chọn ngưỡng. Quá 5 phút không trả lời thì trang tính là không xác nhận.
+
+Khoản trộm không đi qua thì không ai mất tiền, nên không có khiếu nại. Việc này làm hỏng dữ liệu học về sau, xem [blind.md](blind.md).
+
+Máy tắt hoặc API không trả lời được thì lần quẹt vẫn đi qua và vào thẳng `payments`, không có dòng nào trong `decisions`. Mạng thẻ ngoài đời cũng làm vậy khi không gọi được ngân hàng.
+
+Xem trong DBX, `S3: Iceberg`:
+
+```sql
+select d.decided_at, d.card_id, d.amount, d.payments_now, d.points, d.answer, c.confirmed
+from fraud.decisions d left join fraud.confirmations c using (payment_id)
+where d.answer <> 'pass'
+order by d.decided_at desc
+limit 20
+```
+
+## Đã kiểm tra
+
+- Với một Kafka tạm, ép 300 lần quẹt vào một phút, khởi động lại cả API lẫn bộ giả lập giữa chừng: đủ 300 lần, không trùng. 51 khiếu nại, đúng bằng số khoản trộm đã lọt qua.
+- Trên hệ thống thật: số mà API đưa cho model bằng đúng số mà lúc học sẽ tính ra, với mọi quyết định đã so.

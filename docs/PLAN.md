@@ -186,7 +186,9 @@ Các feature của Phase 2 giờ được tính liên tục, khai báo trong Fea
 
 **Đã làm (01/01/2027):** API chạy trên EKS, model fraud bản 1 chạy ở SageMaker Endpoint, đổi model bằng một pull request. Bạn đã chọn: model chết thì dùng luật tay, không bao giờ chặn. Cách chạy và số đo ở [decision.md](notes/decision.md).
 
-**Còn lại:** khách giả lập quẹt qua API và trả lời khi bị hỏi, mọi câu trả lời được ghi lại, rồi thử tải lâu hơn.
+**Cũng trong ngày 01/01/2027:** khách giả lập quẹt qua API và trả lời khi bị hỏi. Mọi câu trả lời được ghi lại kèm số model đã nhìn thấy. Hệ quả: khoản trộm bị chặn không còn khiếu nại, xem [blind.md](notes/blind.md).
+
+**Còn lại:** thử tải lâu hơn, và tính hệ thống ngăn được bao nhiêu tiền sau vài ngày chạy.
 
 ### Phase 5. Airflow
 
@@ -204,6 +206,8 @@ Phần hay nhất. Bộ giả lập đổi chiến thuật giữa chừng, model
 - Giao dịch qua được xác minh chưa chắc là của khách thật. Nếu sau đó có khiếu nại thì đáp án theo khiếu nại, không theo OTP.
 - Cách chữa: cố ý cho qua ngẫu nhiên một phần nhỏ giao dịch đáng lẽ bị chặn, để lấy đáp án. Tốn bao nhiêu tiền, đáng không? Ta đo được cả hai.
 - Chạy model mới trong bóng tối, so với model cũ trên cùng giao dịch, rồi mới đổi.
+
+Đã đo trước hai gạch đầu dòng đầu tiên: học tiếp trên đáp án còn sót thì model không chặn được khoản nào nữa ([blind.md](notes/blind.md)). Dữ liệu từ 01/01/2027 đã bị như vậy, và tới khoảng cuối tháng 1 model mới học tới nó. Phải chữa trước lúc đó.
 
 ### Phase 7. Theo dõi và sự cố
 

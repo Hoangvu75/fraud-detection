@@ -42,7 +42,7 @@ model {
 
     api = service 'API quyết định' {
       #running
-      description 'Trả lời trong 0,1 giây: cho qua, hỏi chủ thẻ, chặn. Model chết hoặc trả lời chậm thì dùng luật tay. Hiện bạn quẹt thử trên trang; khách giả lập sẽ đi qua đây ở phần sau của Phase 4.'
+      description 'Trả lời trong 0,1 giây: cho qua, hỏi chủ thẻ, chặn. Ghi lại sau khi trả lời. Model chết hoặc trả lời chậm thì dùng luật tay.'
       technology 'Python'
       icon tech:python
       link http://decision.localhost
@@ -50,7 +50,7 @@ model {
 
     simulator = service 'Bộ giả lập' {
       #running
-      description 'Python. Phát lại một kịch bản đã sinh sẵn: mỗi giao dịch được gửi vào Kafka đúng lúc nó xảy ra, khoảng 10.000 lần mỗi ngày. Tắt máy rồi bật lại thì gửi bù phần đã lỡ.'
+      description 'Python. Phát lại một kịch bản đã sinh sẵn: mỗi lần quẹt đi qua API đúng lúc nó xảy ra, khoảng 10.000 lần mỗi ngày, rồi chờ trả lời. Khi bị hỏi, chủ thẻ trả lời sau 5 đến 40 giây. Bộ giả lập chỉ ghi khiếu nại vào Kafka, và chỉ với khoản trộm đã đi qua. API không trả lời được, hoặc lần quẹt đã cũ hơn 30 giây vì máy tắt, thì ghi thẳng lần quẹt đó vào payments.'
       technology 'Python'
       icon tech:python
     }
@@ -61,6 +61,14 @@ model {
       technology 'Java và SQL'
       icon tech:apache-flink
       link http://flink.localhost
+    }
+
+    flink_decisions = service 'Flink: cất câu trả lời' {
+      #running
+      description 'SQL. Đọc topic decisions và confirmations, rồi cất vào fraud-lake mỗi 5 phút.'
+      technology 'SQL'
+      icon tech:apache-flink
+      link http://flink-decisions.localhost
     }
 
     push = service 'push.py' {
@@ -151,13 +159,25 @@ model {
 
       payments = topic 'payments' {
         #running
-        description 'Topic: từng giao dịch.'
+        description 'Topic: từng lần quẹt, kể cả lần bị chặn.'
+        icon tech:kafka
+      }
+
+      decisions = topic 'decisions' {
+        #running
+        description 'Topic: câu trả lời của API, kèm các số model đã nhìn thấy.'
+        icon tech:kafka
+      }
+
+      confirmations = topic 'confirmations' {
+        #running
+        description 'Topic: chủ thẻ có xác nhận không.'
         icon tech:kafka
       }
 
       complaints = topic 'complaints' {
         #running
-        description 'Topic: khách báo bị trộm, thường 3 đến 30 ngày sau.'
+        description 'Topic: khách báo bị trộm, thường 3 đến 30 ngày sau. Chỉ khoản đã đi qua mới bị khiếu nại.'
         icon tech:kafka
       }
 
@@ -182,7 +202,7 @@ model {
 
       lake = bucket 'S3: fraud-lake' {
         #running
-        description 'Bảng Iceberg giữ toàn bộ lịch sử, dùng để train. Trước 30/12 nạp một lần; từ đó Flink ghi tiếp.'
+        description 'Bảng Iceberg giữ toàn bộ lịch sử, dùng để train. Trước 30/12 nạp một lần; từ đó Flink ghi giao dịch, khiếu nại và kết quả đếm, còn job cất câu trả lời ghi decisions và confirmations.'
         technology 'S3'
         icon aws:simple-storage-service
       }
@@ -231,7 +251,8 @@ model {
     }
   }
 
-  eks.simulator .running aws.kafka.payments 'từng giao dịch, đúng giờ'
+  eks.simulator .running eks.api 'quẹt thẻ, chờ trả lời; trả lời khi bị hỏi'
+  eks.simulator .running aws.kafka.payments 'chỉ khi API không trả lời được'
   eks.simulator .running aws.kafka.complaints 'khiếu nại'
   eks.simulator .manual aws.s3.lake 'lịch sử 01/09 đến 29/12, nạp một lần'
   aws.kafka.counts .running eks.push 'đọc kết quả'
@@ -241,8 +262,11 @@ model {
 
   aws.kafka.payments .running eks.flink 'đọc từng giao dịch'
   aws.kafka.complaints .running eks.flink 'đọc khiếu nại'
+  aws.kafka.decisions .running eks.flink_decisions 'đọc câu trả lời'
+  aws.kafka.confirmations .running eks.flink_decisions 'đọc xác nhận'
   eks.flink .running aws.kafka.counts 'số lần, tổng tiền trong 1 giờ'
   eks.flink .running aws.s3.checkpoints 'lưu trạng thái'
+  eks.flink_decisions .running aws.s3.lake 'câu trả lời và xác nhận, mỗi 5 phút'
   eks.airflow .running aws.training 'gọi train, chờ xong'
   aws.s3.lake .running aws.training 'đọc dữ liệu, bản thử'
   eks.airflow .running aws.rds 'database của Airflow'
@@ -255,6 +279,7 @@ model {
   github.gitops .running eks.argocd 'Argo CD theo dõi nhánh main'
   eks.argocd .running eks.simulator 'áp dụng'
   eks.argocd .running eks.flink 'áp dụng'
+  eks.argocd .running eks.flink_decisions 'áp dụng'
   eks.argocd .running eks.push 'áp dụng'
   eks.argocd .running eks.airflow 'áp dụng'
   eks.argocd .running eks.mlflow 'áp dụng'
@@ -266,6 +291,7 @@ model {
   eks.argocd .running eks.sagemaker 'áp dụng'
   github.code .running eks.airflow 'lấy DAG mỗi 30 giây'
   github.code .running eks.flink 'image chứa câu SQL'
+  github.code .running eks.flink_decisions 'image chứa câu SQL'
   github.code .running eks.push 'image'
   github.code .running eks.feast 'image'
   github.code .running eks.simulator 'image'
@@ -277,16 +303,19 @@ model {
   github.terraform .manual aws.secrets 'tạo mật khẩu ngẫu nhiên'
   aws.secrets .running eks.eso 'đọc bằng key của Floci'
   eks.eso .running eks.flink 'tạo Secret trong Kubernetes'
+  eks.eso .running eks.flink_decisions 'tạo Secret trong Kubernetes'
   eks.eso .running eks.push 'tạo Secret trong Kubernetes'
   eks.eso .running eks.simulator 'tạo Secret trong Kubernetes'
   eks.eso .running eks.airflow 'tạo Secret trong Kubernetes'
   eks.eso .running eks.mlflow 'tạo Secret trong Kubernetes'
   eks.eso .running eks.dbx 'tạo Secret trong Kubernetes'
+  eks.eso .running eks.api 'tạo Secret trong Kubernetes'
 
   engineer .running eks.gateway 'mở các trang *.localhost'
   eks.gateway .running eks.argocd 'dẫn tới trang'
   eks.gateway .running eks.airflow 'dẫn tới trang'
   eks.gateway .running eks.flink 'dẫn tới trang'
+  eks.gateway .running eks.flink_decisions 'dẫn tới trang'
   eks.gateway .running eks.mlflow 'dẫn tới trang'
   eks.gateway .running eks.feast 'dẫn tới trang'
   eks.gateway .running eks.dbx 'dẫn tới trang'
@@ -295,10 +324,12 @@ model {
   github.code .running eks.diagrams 'lấy biểu đồ mỗi 30 giây'
   eks.argocd .running eks.diagrams 'áp dụng'
 
-  customer .manual eks.api 'quẹt thẻ, chờ trả lời'
+  customer .manual eks.api 'quẹt thử trên trang, không ghi lại'
   eks.api .running aws.dynamodb 'lấy số mới nhất, bằng thư viện Feast'
   eks.api .running aws.endpoint 'xin điểm'
-  eks.api .planned aws.kafka.payments 'ghi lại giao dịch và quyết định'
+  eks.api .running aws.kafka.payments 'từng lần quẹt'
+  eks.api .running aws.kafka.decisions 'câu trả lời'
+  eks.api .running aws.kafka.confirmations 'chủ thẻ xác nhận hay không'
   aws.training .planned eks.mlflow 'ghi điểm và model'
   aws.s3.models .running aws.endpoint 'file model được chọn qua pull request'
   eks.mlflow .running aws.endpoint 'model được chọn qua pull request, bạn duyệt'

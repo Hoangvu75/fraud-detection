@@ -7,6 +7,10 @@ VIETNAM = ZoneInfo("Asia/Ho_Chi_Minh")
 LABEL_WAIT = timedelta(days=29)
 
 
+def midnight(day: date) -> datetime:
+    return datetime.combine(day, time.min, tzinfo=VIETNAM)
+
+
 @dataclass(frozen=True)
 class Split:
     learn_from: date
@@ -14,27 +18,23 @@ class Split:
     exam_from: date
     exam_to: date
 
-    def bounds(self, start: date, end: date) -> tuple[datetime, datetime]:
+    def periods(self) -> tuple[tuple[str, datetime, datetime], ...]:
         return (
-            datetime.combine(start, time.min, tzinfo=VIETNAM),
-            datetime.combine(end, time.min, tzinfo=VIETNAM),
+            ("learn", midnight(self.learn_from), midnight(self.learn_to)),
+            ("exam", midnight(self.exam_from), midnight(self.exam_to)),
         )
 
 
-SPLIT = Split(
-    learn_from=date(2026, 9, 1),
-    learn_to=date(2026, 10, 3),
-    exam_from=date(2026, 11, 1),
-    exam_to=date(2026, 12, 1),
-)
-
-
-def check(split: Split, as_of: datetime) -> None:
-    if as_of.tzinfo is None:
-        raise ValueError("as_of must include a time zone")
-    _, learn_end = split.bounds(split.learn_from, split.learn_to)
-    exam_start, exam_end = split.bounds(split.exam_from, split.exam_to)
-    if exam_start - learn_end < LABEL_WAIT:
-        raise ValueError("learning ends less than 29 days before the exam starts")
-    if as_of - exam_end < LABEL_WAIT:
-        raise ValueError("the exam ends less than 29 days before as_of")
+def split_for(night: date) -> Split:
+    exam_to = night - LABEL_WAIT
+    exam_from = exam_to - timedelta(days=30)
+    learn_to = exam_from - LABEL_WAIT
+    learn_from = date(2026, 9, 1)
+    if learn_to - learn_from < timedelta(days=14):
+        raise ValueError("There are fewer than 14 days to learn from.")
+    if exam_to > date(2027, 1, 1):
+        raise ValueError(
+            "From 2027-01-01 on, blocked payments get no complaints. "
+            "Learning from them makes the model blind: docs/notes/blind.md."
+        )
+    return Split(learn_from, learn_to, exam_from, exam_to)

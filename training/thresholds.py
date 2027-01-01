@@ -16,6 +16,42 @@ class Costs:
     gives_up: float = 0.05
     thief_passes: float = 0.10
 
+    def loss[Number: (float, np.ndarray)](
+        self, stolen: Number, asked: Number, blocked: Number
+    ) -> Number:
+        block = self.honest_blocked / 1_000_000
+        total: Number = (
+            stolen
+            + self.honest_asked / 1_000_000 * asked
+            + self.gives_up * block * asked
+            + block * blocked
+        )
+        return total
+
+
+def outcome(
+    fraud: pd.Series,
+    points: pd.Series,
+    amount: pd.Series,
+    ask: float,
+    block: float,
+    costs: Costs,
+) -> dict[str, float]:
+    fraud = fraud.astype(bool)
+    above_ask, above_block = points > ask, points > block
+    blocked = int((~fraud & above_block).sum())
+    asked = int((~fraud & above_ask).sum()) - blocked
+    total = float(amount[fraud].sum()) / 1_000_000
+    checked = float(amount[fraud & above_ask].sum()) / 1_000_000
+    stopped = float(amount[fraud & above_block].sum()) / 1_000_000
+    stolen = total - checked + costs.thief_passes * (checked - stopped)
+    return {
+        "loss_million": costs.loss(stolen, asked, blocked),
+        "stolen_million": stolen,
+        "honest_blocked": blocked,
+        "honest_asked": asked,
+    }
+
 
 class Data(TypedDict):
     payments: int
@@ -80,16 +116,12 @@ def cheapest(data: Data, costs: Costs) -> tuple[float, float, float]:
     stolen = np.asarray(data["fraud_million"], dtype=float)
     ask_at, block_at = np.triu_indices(len(levels))
     asked = honest[ask_at] - honest[block_at]
-    blocked_money = costs.honest_blocked / 1_000_000
-    asked_money = costs.honest_asked / 1_000_000
-    loss = (
-        stolen[0]
+    missed = (
+        data["fraud_money"]
         - stolen[ask_at]
         + costs.thief_passes * (stolen[ask_at] - stolen[block_at])
-        + asked_money * asked
-        + costs.gives_up * blocked_money * asked
-        + blocked_money * honest[block_at]
     )
+    loss = costs.loss(missed, asked, honest[block_at])
     best = int(np.argmin(loss))
     return float(levels[ask_at[best]]), float(levels[block_at[best]]), float(loss[best])
 

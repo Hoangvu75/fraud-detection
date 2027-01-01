@@ -1750,6 +1750,7 @@ dependencies = [
     { name = "pandera", extra = ["pandas"] },
     { name = "pyarrow" },
     { name = "pyiceberg", extra = ["glue", "pyarrow"] },
+    { name = "pyyaml" },
     { name = "uvicorn" },
 ]
 
@@ -1772,6 +1773,7 @@ requires-dist = [
     { name = "pandera", extras = ["pandas"], specifier = ">=0.37.1" },
     { name = "pyarrow", specifier = "==27.0.0" },
     { name = "pyiceberg", extras = ["glue", "pyarrow"] },
+    { name = "pyyaml", specifier = ">=6.0.5" },
     { name = "uvicorn", specifier = "==0.58.0" },
 ]
 

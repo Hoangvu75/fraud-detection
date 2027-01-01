@@ -1,9 +1,11 @@
+import json
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from airflow.providers.amazon.aws.operators.sagemaker import SageMakerTrainingOperator
 from airflow.providers.cncf.kubernetes.operators.pod import KubernetesPodOperator, k8s
-from airflow.sdk import DAG
+from airflow.providers.standard.operators.latest_only import LatestOnlyOperator
+from airflow.sdk import DAG, task
 
 NIGHT = "{{ logical_date.in_timezone('Asia/Ho_Chi_Minh').to_date_string() }}"
 IMAGE = "{{ var.value.training_image }}"
@@ -11,6 +13,15 @@ FOLDER = f"s3://fraud-lake/nightly/{NIGHT}"
 
 
 def step(name: str, arguments: list[str], doc: str) -> KubernetesPodOperator:
+    volumes = [k8s.V1Volume(name="tmp", empty_dir=k8s.V1EmptyDirVolumeSource())]
+    mounts = [k8s.V1VolumeMount(name="tmp", mount_path="/tmp")]
+    if name == "propose":
+        # The key belongs to root, so OpenSSH accepts 0440 and fsGroup lets UID 1000 read it.
+        key = k8s.V1SecretVolumeSource(secret_name="gitops-key", default_mode=0o440)
+        volumes.append(k8s.V1Volume(name="gitops-key", secret=key))
+        mounts.append(
+            k8s.V1VolumeMount(name="gitops-key", mount_path="/key", read_only=True)
+        )
     return KubernetesPodOperator(
         task_id=name,
         doc_md=doc,
@@ -28,6 +39,7 @@ def step(name: str, arguments: list[str], doc: str) -> KubernetesPodOperator:
         security_context=k8s.V1PodSecurityContext(
             run_as_user=1000,
             run_as_group=1000,
+            fs_group=1000 if name == "propose" else None,
             run_as_non_root=True,
             seccomp_profile=k8s.V1SeccompProfile(type="RuntimeDefault"),
         ),
@@ -36,8 +48,8 @@ def step(name: str, arguments: list[str], doc: str) -> KubernetesPodOperator:
             read_only_root_filesystem=True,
             capabilities=k8s.V1Capabilities(drop=["ALL"]),
         ),
-        volumes=[k8s.V1Volume(name="tmp", empty_dir=k8s.V1EmptyDirVolumeSource())],
-        volume_mounts=[k8s.V1VolumeMount(name="tmp", mount_path="/tmp")],
+        volumes=volumes,
+        volume_mounts=mounts,
         container_resources=k8s.V1ResourceRequirements(
             requests={"cpu": "100m", "memory": "1Gi"}, limits={"memory": "2Gi"}
         ),
@@ -112,6 +124,34 @@ with DAG(
             NIGHT,
             "{{ ti.xcom_pull(task_ids='train')['Training']['ModelArtifacts']['S3ModelArtifacts'] }}",
         ],
-        "Cho model đoán bảng thi, chọn hai ngưỡng rẻ nhất, ghi điểm vào MLflow.",
+        "Cho model mới và model đang dùng đoán cùng một bảng thi, rồi ghi điểm của cả hai vào MLflow.",
     )
-    gather >> check >> train >> exam
+
+    @task.short_circuit(
+        doc_md="So model của đêm này với model đang dùng, trên cùng một đề thi. Đỡ thiệt hại ít nhất 3% thì mới đi tiếp."
+    )
+    def gate(night: str) -> bool:
+        import boto3
+
+        response = boto3.client("s3").get_object(
+            Bucket="fraud-lake", Key=f"nightly/{night}/result.json"
+        )
+        with response["Body"] as body:
+            result = json.load(body)
+        print(
+            f"Thiệt hại: model mới {result['new']['loss_million']:.3f} triệu, "
+            f"model đang dùng {result['running']['loss_million']:.3f} triệu; "
+            f"mức giảm {result['better_percent']:.2f}%, cần giảm ít nhất 3%."
+        )
+        return result["worth"]
+
+    latest = LatestOnlyOperator(
+        task_id="latest",
+        doc_md="Chạy bù đêm cũ thì dừng ở đây: model của đêm cũ không đem ra dùng.",
+    )
+    propose = step(
+        "propose",
+        ["propose.py", NIGHT],
+        "Đăng ký model vào MLflow rồi đẩy một nhánh lên repo gitops. GitHub mở pull request, bạn duyệt.",
+    )
+    gather >> check >> train >> exam >> gate(NIGHT) >> latest >> propose

@@ -3,7 +3,8 @@ FROM python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf6
 COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /uvx /usr/local/bin/
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libgomp1 \
+    && apt-get install -y --no-install-recommends libgomp1 git openssh-client \
+    && useradd --uid 1000 --no-create-home training \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app

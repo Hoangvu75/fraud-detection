@@ -196,7 +196,7 @@ function parts(a, b) {
   const c = costs();
   const asked = H[a] - H[b];
   return [
-    M[0] - M[a],
+    data.fraud_money - M[a],
     c.thief * (M[a] - M[b]),
     c.ask * asked,
     c.give * c.block * asked,

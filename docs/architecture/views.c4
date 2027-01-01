@@ -110,7 +110,7 @@ views {
     title 'Train model'
     order 3
     description '''
-      Mỗi đêm Airflow cho học một model mới và cho nó thi. Model được đem dùng qua pull request.
+      Mỗi đêm Airflow cho học một model mới và cho nó thi cùng đề với model đang dùng. Model được đem dùng qua pull request.
       Đang chạy: màu thường, nét liền.
       Chưa có: màu xám, viền đứt, mờ. Mô tả ghi phase, ví dụ Phase 7.
     '''
@@ -128,10 +128,10 @@ views {
       notes 'Cùng một đêm thì học lại bao nhiêu lần cũng ra đúng một file.'
     }
     eks.airflow -[running]-> eks.mlflow 'điểm thi và model' {
-      notes 'Bước exam. Model đoán bảng thi, chọn hai ngưỡng rẻ nhất, rồi ghi tất cả vào MLflow.'
+      notes 'Bước exam. Model mới và model đang dùng đoán cùng một bảng thi, rồi điểm của cả hai được ghi vào MLflow.'
     }
-    eks.airflow -[planned]-> github.gitops 'mở pull request' {
-      notes 'Chưa có, phần sau của Phase 5. Chỉ mở khi model mới tốt hơn model đang dùng.'
+    eks.airflow -[running]-> github.gitops 'mở pull request' {
+      notes 'Ba bước gate, latest và propose. Chỉ mở khi model mới đỡ thiệt hại ít nhất 3%. Chưa đêm nào đạt: đêm 23/12 được 1,35%, đêm 01/01 là -0,38%.'
     }
     engineer -[running]-> github.gitops 'duyệt pull request' {
       notes 'Bạn duyệt pull request chọn bản model và hai ngưỡng.'

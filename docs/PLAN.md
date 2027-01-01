@@ -198,7 +198,9 @@ Mỗi đêm: gom đáp án mới về, tạo dữ liệu train, kiểm tra, trai
 
 **Đã làm (01/01/2027):** mỗi đêm lúc 02:00, DAG `nightly` gom dữ liệu, kiểm tra, train trên SageMaker và cho model thi. Chạy bù được đêm cũ, và mỗi đêm chỉ dùng những gì đã biết tới đêm đó, xem [nightly.md](notes/nightly.md).
 
-**Còn lại:** so model mới với model đang dùng rồi tự mở pull request, và một DAG gom file nhỏ trong kho Iceberg.
+Model mới và model đang dùng thi cùng một đề. Đỡ thiệt hại ít nhất 3% thì Airflow mở pull request, bạn duyệt.
+
+**Còn lại:** một DAG gom file nhỏ trong kho Iceberg.
 
 ### Phase 6. Kẻ gian đổi cách làm
 

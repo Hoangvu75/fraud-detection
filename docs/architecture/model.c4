@@ -86,7 +86,7 @@ model {
 
     airflow = service 'Airflow' {
       #running
-      description 'Mỗi đêm lúc 02:00 chạy DAG nightly: gom dữ liệu, kiểm tra, train, thi. Mỗi lần chạy thuộc về một đêm và chỉ dùng những gì đã biết tới đêm đó.'
+      description 'Mỗi đêm lúc 02:00 chạy DAG nightly: gom dữ liệu, kiểm tra, train, cho thi cùng đề với model đang dùng. Đỡ thiệt hại ít nhất 3% thì mở pull request. Mỗi lần chạy thuộc về một đêm và chỉ dùng những gì đã biết tới đêm đó.'
       icon tech:airflow
       link http://airflow.localhost
     }
@@ -245,7 +245,7 @@ model {
 
     secrets = service 'Secrets Manager' {
       #running
-      description 'Năm secret: airflow, airflow-database, mlflow-database, dbx, kafka.'
+      description 'Sáu secret: airflow, airflow-database, mlflow-database, dbx, kafka, gitops-key.'
       technology 'Secrets Manager'
       icon aws:secrets-manager
     }
@@ -333,7 +333,7 @@ model {
   eks.api .running aws.kafka.payments 'từng lần quẹt'
   eks.api .running aws.kafka.decisions 'câu trả lời'
   eks.api .running aws.kafka.confirmations 'chủ thẻ xác nhận hay không'
-  eks.airflow .planned github.gitops 'mở pull request khi model mới tốt hơn'
+  eks.airflow .running github.gitops 'mở pull request khi model mới đỡ thiệt hại ít nhất 3%'
   aws.s3.models .running aws.endpoint 'file model được chọn qua pull request'
   eks.mlflow .running aws.endpoint 'model được chọn qua pull request, bạn duyệt'
   eks.sagemaker .running aws.endpoint 'tạo endpoint'

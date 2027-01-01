@@ -1,8 +1,8 @@
 # Mỗi đêm một model mới
 
-Mỗi đêm lúc 02:00, Airflow chạy DAG `nightly`: học một model mới rồi cho nó thi. Xem ở http://airflow.localhost, điểm ở http://mlflow.localhost, thí nghiệm `fraud`.
+Mỗi đêm lúc 02:00, Airflow chạy DAG `nightly`: học một model mới, cho nó thi, và nếu nó hơn hẳn model đang dùng thì mở pull request để bạn duyệt. Xem ở http://airflow.localhost, điểm ở http://mlflow.localhost, thí nghiệm `fraud`.
 
-DAG chưa đem model nào ra dùng. Model đang quyết định vẫn là bản 1.
+Chưa đêm nào có model hơn hẳn. Model đang quyết định vẫn là bản 1.
 
 ## Mỗi lần chạy thuộc về một đêm
 
@@ -30,14 +30,19 @@ Cách làm: không bước nào được hỏi "hôm nay là ngày mấy". Airfl
 
 Đêm sau thì mọi mốc dời thêm một ngày. Vì sao phải chờ 29 ngày: [exam.md](exam.md).
 
-## Bốn bước
+## Bảy bước
 
 | Bước | Làm gì | Chạy ở đâu |
 |---|---|---|
 | `gather` | Gom giao dịch và những khiếu nại đã về tới đêm đó, thành bảng học và bảng thi | Pod trên EKS |
 | `check` | Dừng nếu dữ liệu lạ | Pod trên EKS |
 | `train` | Học model từ bảng học | SageMaker |
-| `exam` | Cho model đoán bảng thi, chọn hai ngưỡng rẻ nhất, ghi điểm vào MLflow | Pod trên EKS |
+| `exam` | Cho model mới và model đang dùng đoán cùng một bảng thi, ghi điểm vào MLflow | Pod trên EKS |
+| `gate` | Dừng nếu model mới không đỡ thiệt hại được ít nhất 3% | Airflow |
+| `latest` | Dừng nếu đây là chạy bù một đêm cũ | Airflow |
+| `propose` | Đăng ký model vào MLflow, mở pull request | Pod trên EKS |
+
+Dừng ở `gate` hay `latest` là chuyện bình thường: các ô sau có màu hồng (skipped), không phải màu đỏ.
 
 Hai bảng và file model của mỗi đêm nằm ở `s3://fraud-lake/nightly/<đêm>/`.
 
@@ -64,7 +69,48 @@ Ngày 01/01/2027 đã chạy bù các đêm từ 23/12. Sáu đêm gần nhất:
 | 31/12 | 02/11 đến 01/12 | 1.047 triệu |
 | 01/01 | 03/11 đến 02/12 | 1.064 triệu |
 
-Đừng so hai dòng với nhau: mỗi đêm là một đề thi khác, và đề của đêm 31/12 chỉ dễ hơn một chút. Muốn biết model mới có hơn model đang dùng không thì phải cho cả hai thi cùng một đề. Đó là phần sau.
+Đừng so hai dòng với nhau: mỗi đêm là một đề thi khác, và đề của đêm 31/12 chỉ dễ hơn một chút. Muốn biết model mới có hơn model đang dùng không thì phải cho cả hai thi cùng một đề.
+
+## Hơn bao nhiêu mới đáng đổi
+
+`exam` cho hai model đoán cùng một bảng thi. Mỗi model dùng hai ngưỡng của chính nó, và ta so số tiền thiệt hại:
+
+| Đêm | Model đang dùng (bản 1) | Model của đêm đó | Model mới đỡ được |
+|---|---|---|---|
+| 23/12 | 1.089 triệu | 1.075 triệu | 1,35% |
+| 30/12 | 1.071 triệu | 1.071 triệu | 0%, vì chính là bản 1 |
+| 01/01 | 1.060 triệu | 1.064 triệu | -0,38%, tức là tệ hơn |
+
+Đêm 23/12 model mới đỡ được 15 triệu. Có nên đổi không?
+
+Thử nghĩ tới hai nhân viên học cùng một khoá, người này học hơn người kia vài ngày. Cho thi cùng một đề thì điểm vẫn lệch nhau chút ít, vì người này tình cờ gặp đúng mấy câu mình vừa học. Đổi sang đề khác thì có khi người kia lại hơn. Lệch kiểu đó là **may rủi**, không phải giỏi hơn.
+
+Chuyện đó xảy ra thật ở đây: model của đêm 23/12 học **ít hơn** bản 1 đúng một tuần dữ liệu, cùng cách học, vậy mà vẫn "hơn" 1,35%.
+
+Nên trước khi chọn mức, ta đo hai thứ:
+
+| Đo gì | Lệch bao nhiêu |
+|---|---|
+| May rủi: cùng hai model đó, đổi ngẫu nhiên những thẻ và những ngày có trong đề, 2.000 lần | 1% đến 2,5% |
+| Giỏi hơn thật: cho model biết thêm thẻ này bình thường quẹt bao nhiêu tiền | 6% đến 8% |
+
+Mức **3%** nằm giữa hai khoảng đó. Con số 1,35% của đêm 23/12 nằm trong khoảng may rủi, nên không đổi. Mức này do bạn chọn ngày 01/01/2027, ghi ở `MIN_BETTER` trong `training/exam.py`.
+
+Đặt mức 0%, tức là hơn chút nào cũng đổi, thì trong mười đêm từ 23/12 đến 01/01 có tới bảy đêm đòi đổi model, mà khách hầu như không được lợi gì. Mỗi lần đổi vẫn là một lần có thể hỏng. Đặt mức cao, ví dụ 10%, thì bỏ lỡ cả những lần hơn thật.
+
+Model mới có một lợi thế nhỏ: hai ngưỡng của nó được chọn trên chính đề này, còn ngưỡng của model đang dùng thì chọn từ trước. Cho model đang dùng chọn lại ngưỡng thì nó đỡ thêm được 0,1% đến 0,5%, nhỏ hơn nhiều so với 3%.
+
+## Khi có model hơn hẳn
+
+1. `propose` đăng ký model vào MLflow thành bản kế tiếp, rồi đẩy nhánh `model/next` lên repo gitops.
+2. GitHub mở pull request. Trong đó có bảng so hai model trên cùng đề: thiệt hại, tiền mất trộm, số khách tốt bị chặn, số khách tốt bị hỏi.
+3. Bạn đọc rồi merge. Từ đó mọi thứ tự chạy như ở [decision.md](decision.md).
+
+Airflow chỉ đề xuất, không tự đổi được model. Bạn chưa duyệt mà đêm sau lại có model khác hơn hẳn thì vẫn chỉ có một pull request, được thay bằng model mới hơn.
+
+`latest` có mặt vì chạy bù: bù đêm 23/12 vào tháng sau thì model đó đã cũ, không được đề xuất nữa.
+
+Airflow đẩy được nhánh nhờ một khoá riêng, chỉ dùng cho repo gitops. Repo đó không cho ai đẩy thẳng vào `main`, kể cả khoá này và kể cả chủ repo. Muốn thu hồi khoá thì xoá nó ở Settings, Deploy keys của repo gitops. Muốn thay khoá thì chạy `bootstrap/gitops-key.sh`.
 
 ## Airflow và Argo Workflows, trên cùng một việc
 
@@ -86,6 +132,7 @@ Argo hợp khi mọi bước đều là container trên Kubernetes. Airflow hợ
 | Bước | Xem gì |
 |---|---|
 | `gather`, `check`, `exam` | Bấm vào ô đỏ trên Airflow, tab Logs. `check` in từng câu: ngày nào, sai gì |
+| `propose` | Tab Logs. Model đã đăng ký mà chưa có pull request thì Clear bước này là đủ, nó không đăng ký lần hai |
 | `train` | Log của SageMaker nằm ở CloudWatch, không hiện trên Airflow. Chạy lệnh dưới đây trong WSL |
 
 ```sh
@@ -95,6 +142,8 @@ aws logs tail /aws/sagemaker/TrainingJobs --since 1h
 
 Sửa xong thì bấm vào ô đỏ, chọn **Clear Task Instance**, Airflow chạy tiếp từ bước đó. Chạy lại một đêm bao nhiêu lần cũng ra đúng những file đó.
 
+Nếu dữ liệu của một đêm đã qua bị sai và vừa được sửa, chạy lại cả đêm đó từ `gather`. `train` sẽ học lại thật (`durable=False`). Mặc định của Airflow là lấy lại kết quả của lần train cũ: mọi ô vẫn xanh, nhưng model là bản học từ dữ liệu sai.
+
 ## Đã kiểm tra
 
 - Đêm 30/12 cho ra đúng từng cây quyết định của model bản 1, vốn được train bằng tay ngày 31/12. Ngưỡng và thiệt hại cũng trùng.
@@ -103,3 +152,7 @@ Sửa xong thì bấm vào ô đỏ, chọn **Clear Task Instance**, Airflow ch�
 - Năm loại dữ liệu hỏng đều bị `check` chặn: mất một ngày, mất nửa ngày, hai ngày không có khiếu nại, mọi dòng bị lặp đôi, số tiền bằng 0.
 - Bộ lập lịch của Airflow chết giữa lúc train (hết bộ nhớ, đã sửa). Khoảng 5 phút sau nó tự nhận ra task bị mất và chạy lại.
 - Trong lúc train, API vẫn trả lời khách bình thường: 99% dưới 51 ms.
+- Cho hai model thi cùng đề: đêm 30/12 lệch đúng 0%, vì model của đêm đó chính là bản 1.
+- Chạy lại đêm 23/12 và 01/01 trên cụm: `gate` dừng cả hai, hai bước sau được bỏ qua.
+- Đường đi tới pull request đã chạy thử hai lần với GitHub thật, bằng cách tạm mở cổng: lần đầu mở pull request, lần hai cập nhật đúng pull request đó. Nó đã được đóng, không merge.
+- Khoá của Airflow bị GitHub từ chối khi đẩy vào `main`, khi đẩy đè và khi xoá `main`.

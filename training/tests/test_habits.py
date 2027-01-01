@@ -171,7 +171,7 @@ def test_today_needs_a_payment_from_today(
         habits.count(date(2026, 9, 2))
 
 
-def test_today_is_counted_again(
+def test_a_second_count_keeps_when_today_was_known(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     catalog = catalog_at(tmp_path)
@@ -199,7 +199,7 @@ def test_today_is_counted_again(
     rows = read_habits(habits_table(catalog))
     assert len(rows) == 1
     known_at = pd.to_datetime(rows["known_at"], utc=True)
-    assert known_at.iloc[0].to_pydatetime() == later
+    assert known_at.iloc[0].to_pydatetime() == first_now
 
 
 def test_copy_skips_an_older_night(

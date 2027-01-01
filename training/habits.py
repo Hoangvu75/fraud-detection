@@ -74,7 +74,8 @@ def count(night: date) -> None:
     if night == today():
         require_today(payments)
     table = habits_table(catalog)
-    there = set(known_nights(table)) - {today()}
+    # Counting a night again would also move its known_at, and learning would see it too late.
+    there = known_nights(table)
     every = pd.date_range(FIRST, night).date
     missing = [day for day in every if day not in there]
     if not missing:

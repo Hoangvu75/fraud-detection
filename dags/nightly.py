@@ -90,6 +90,9 @@ with DAG(
         # Printing needs the list of status changes, which the emulator does not return. The log of
         # the job is in CloudWatch, group /aws/sagemaker/TrainingJobs.
         print_log=False,
+        # True is the default: a night that runs again would take over its old finished job, and with
+        # it a model that never saw the corrected data.
+        durable=False,
         config={
             "TrainingJobName": f"fraud-{NIGHT}",
             "RoleArn": "arn:aws:iam::000000000000:role/fraud-training",

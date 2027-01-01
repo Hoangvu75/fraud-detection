@@ -42,7 +42,7 @@ model {
 
     api = service 'API quyết định' {
       #running
-      description 'Trả lời trong 0,1 giây: cho qua, hỏi chủ thẻ, chặn. Ghi lại sau khi trả lời. Model chết hoặc trả lời chậm thì dùng luật tay.'
+      description 'Trả lời trong 0,1 giây: cho qua, hỏi chủ thẻ, chặn. Trung bình cứ 20 lần định chặn thì hỏi 1 lần, chọn ngẫu nhiên, để model sau còn có đáp án. Ghi lại sau khi trả lời. Model chết hoặc trả lời chậm thì dùng luật tay.'
       technology 'Python'
       icon tech:python
       link http://decision.localhost

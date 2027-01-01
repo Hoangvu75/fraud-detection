@@ -33,9 +33,81 @@ Ngân hàng sẽ thấy model mới tốt hơn, và đưa nó lên thay.
 
 Học chung tháng 9 (đủ đáp án) với tháng 11 (sót đáp án) thì đỡ hơn: chặn 443. Vẫn kém hơn nhiều so với 754.
 
-## Chưa chữa
+## Cách chữa: cứ 20 lần đáng lẽ bị chặn thì hỏi 1 lần
 
-Hiện chưa sao: model phải chờ 29 ngày mới đủ đáp án, nên tới khoảng cuối tháng 1 mới có ngày học đầu tiên bị dính. Phải chữa xong trước lúc đó. Các cách sẽ thử ở Phase 6:
+Bạn chọn ngày 01/01/2027.
 
-- Cố ý cho qua ngẫu nhiên một phần nhỏ những lần đáng lẽ bị chặn, để còn có đáp án.
-- Bảng `fraud.decisions` ghi lần nào đã bị chặn, nên ít nhất không được coi chúng là khách thật. Chỉ bỏ chúng ra khỏi dữ liệu học thì chưa đủ: model vẫn không chặn được khoản nào trong tháng 12.
+Mỗi khi model định chặn, API tung một con xúc xắc 20 mặt. 19 mặt thì chặn như cũ. 1 mặt thì **hỏi chủ thẻ** thay vì chặn. Lần được hỏi có đáp án:
+
+| Chủ thẻ trả lời | Sau đó có khiếu nại không | Đáp án dùng để học |
+|---|---|---|
+| "Không phải tôi" | Không, vì tiền chưa mất | Trộm |
+| "Đúng là tôi" | Không | Khách thật |
+| "Đúng là tôi" | Có | Trộm. Khiếu nại thắng câu trả lời |
+| Không trả lời | | Không biết, bỏ ra |
+
+19 lần bị chặn thì bỏ ra khỏi dữ liệu học. Lần được hỏi **đại diện cho cả 20**, nên khi học và khi thi nó được tính 20 lần. Không nhân 20 thì model tưởng kiểu quẹt đó hiếm gấp 20 lần so với thật.
+
+Xúc xắc phải ngẫu nhiên. Nếu chỉ hỏi những lần số tiền nhỏ cho an toàn, model sẽ không có đáp án nào về những lần số tiền lớn.
+
+Kết quả tung được tính từ mã giao dịch, nên một lần quẹt gửi lại thì vẫn ra cùng câu trả lời.
+
+## Tốn bao nhiêu, đáng không
+
+Cho bộ giả lập sống sáu tháng, mỗi tháng thi một lần và đổi model nếu hơn 3%. Thiệt hại trung bình mỗi tháng, đã tính tiền của cách chữa:
+
+| Cách làm | Thiệt hại mỗi tháng |
+|---|---|
+| Biết mọi đáp án (không có thật, để so) | 1.338 triệu |
+| Không chữa | 1.800 triệu |
+| Coi mọi lần bị chặn là trộm | 1.370 triệu |
+| **Hỏi 1 trên 20** | **1.348 triệu** |
+| Hỏi 1 trên 10 | 1.368 triệu |
+| Hỏi 1 trên 5 | 1.407 triệu |
+| Cho qua luôn 1 trên 20, không hỏi | 1.497 triệu |
+
+Riêng việc hỏi 1 trên 20 tốn khoảng 13 triệu mỗi tháng: kẻ trộm vẫn có lúc qua được bước xác minh.
+
+"Coi mọi lần bị chặn là trộm" trông cũng rẻ, nhưng có bẫy. Khách thật bị chặn nhầm cũng bị ghi là trộm, model sau thấy thế lại càng chặn. Thói quen của khách đổi đi thì model chặn nhầm mãi mà không bao giờ biết mình sai.
+
+Các con số trên dựa vào hai giả định của bộ giả lập: kẻ trộm qua được xác minh 10%, khách thật xác nhận 95%.
+
+## Cái gì canh chừng cách chữa này
+
+Mỗi đêm `check` đếm số lần được hỏi thay vì bị chặn, và dừng nếu:
+
+- con số đó ít hơn một nửa hoặc nhiều hơn gấp đôi mức 1 trên 20 (chỉ xét khi đáng lẽ phải có ít nhất 20 lần);
+- số lần bị chặn mà không có ai đại diện vượt quá 5% số khoản trộm, ví dụ khi có người tắt xúc xắc.
+
+Từ 01/01/2027, 09:59 tới lúc bật cách chữa, khoảng chục lần bị chặn không có đại diện. Ít như vậy thì bỏ ra là đủ.
+
+## Đã kiểm tra
+
+Cho bản 1 quyết định tháng 11 và tháng 12 giả lập bằng đúng code đang chạy, 8 lần với 8 bộ xúc xắc khác nhau. Model mới học từ tháng 11, rồi chấm thiệt hại tháng 12 bằng đủ đáp án:
+
+| Model | Thiệt hại tháng 12 |
+|---|---|
+| Học với đủ đáp án | 1.615 triệu |
+| Học với đáp án còn sót và 1 trên 20 | 1.612 đến 1.661 triệu |
+| Bản 1 | 1.798 triệu |
+
+Đề thi thiếu đáp án nói model mới hơn bao nhiêu phần trăm thì trung bình lệch so với sự thật 0,8 điểm phần trăm, nhỏ hơn mức 3% của cổng.
+
+Tắt xúc xắc, không hỏi ai, hoặc hỏi nhiều gấp bốn lần: `check` đều dừng.
+
+Đêm 01/01/2027 chạy bằng code mới cho ra đúng bảng học và bảng thi cũ, vì lúc đó chưa có ngày nào bị chặn.
+
+## Xem ở đâu
+
+Trên <http://decision.localhost>, lần được tung trúng ghi là **Hỏi (đáng lẽ chặn)**. Mỗi ngày chỉ có khoảng hai lần như vậy, nên dễ thấy hơn trong DBX, `S3: Iceberg`:
+
+```sql
+select d.decided_at, d.card_id, d.amount, d.payments_now, d.points, d.answer, c.confirmed
+from fraud.decisions d left join fraud.confirmations c using (payment_id)
+where d.points > d.block_above
+order by d.decided_at desc
+```
+
+## Chỉnh ở đâu
+
+`askOneIn` trong `platform/decision/values.yaml` của repo gitops. 20 là hỏi 1 trên 20, 0 là tắt. Mỗi quyết định ghi lại con số đang dùng lúc đó vào cột `ask_one_in` của `fraud.decisions`, nên đổi số này không làm sai dữ liệu cũ.

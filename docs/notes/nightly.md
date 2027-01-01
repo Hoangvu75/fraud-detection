@@ -34,7 +34,7 @@ Cách làm: không bước nào được hỏi "hôm nay là ngày mấy". Airfl
 
 | Bước | Làm gì | Chạy ở đâu |
 |---|---|---|
-| `gather` | Gom giao dịch và những khiếu nại đã về tới đêm đó, thành bảng học và bảng thi | Pod trên EKS |
+| `gather` | Gom giao dịch, khiếu nại và câu trả lời của chủ thẻ đã về tới đêm đó, thành bảng học và bảng thi | Pod trên EKS |
 | `check` | Dừng nếu dữ liệu lạ | Pod trên EKS |
 | `train` | Học model từ bảng học | SageMaker |
 | `exam` | Cho model mới và model đang dùng đoán cùng một bảng thi, ghi điểm vào MLflow | Pod trên EKS |
@@ -50,7 +50,8 @@ Hai bảng và file model của mỗi đêm nằm ở `s3://fraud-lake/nightly/<
 
 - có ngày không có giao dịch nào, hoặc ít hơn 80% ngày bình thường (bình thường chỉ lệch nhau 3%);
 - có ngày tỉ lệ trộm ngoài khoảng 0,2% đến 4% (từ trước tới nay là 0,38% đến 1,92%). Một ngày không có khiếu nại nào thường là khiếu nại bị mất trên đường đi, không phải kẻ trộm nghỉ. Học ngày đó là dạy model rằng kẻ trộm là khách tốt;
-- số liệu vô lý: trùng mã giao dịch, số tiền bằng 0, tổng trong một giờ nhỏ hơn lần quẹt này.
+- số liệu vô lý: trùng mã giao dịch, số tiền bằng 0, tổng trong một giờ nhỏ hơn lần quẹt này;
+- số lần được hỏi thay vì bị chặn lệch hẳn mức 1 trên 20, hoặc quá nhiều lần bị chặn mà không có ai đại diện: xem [blind.md](blind.md).
 
 ## Chạy bù
 
@@ -123,9 +124,9 @@ Airflow đẩy được nhánh nhờ một khoá riêng, chỉ dùng cho repo gi
 
 Argo hợp khi mọi bước đều là container trên Kubernetes. Airflow hợp khi công việc gắn với ngày tháng và phải gọi nhiều dịch vụ khác nhau.
 
-## Sẽ tự dừng từ đêm 31/01/2027
+## Từ đêm 31/01/2027, không phải dòng nào cũng có đáp án
 
-Đêm đó bảng thi chạm tới ngày 01/01/2027, ngày model bắt đầu chặn thẻ. Khoản bị chặn không có khiếu nại nên đáp án không còn đúng, xem [blind.md](blind.md). `gather` sẽ báo đỏ với lý do đó, cho tới khi ta chữa xong ở Phase 6.
+Từ đêm đó bảng thi có những ngày model đã chặn thẻ. Lần bị chặn thì bị bỏ ra, lần được hỏi thay vì bị chặn thì tính 20 lần (cột `weight`). Mọi ngày trước 01/01/2027 có `weight` bằng 1, nên các đêm trước đó cho ra đúng kết quả cũ. Xem [blind.md](blind.md).
 
 ## Khi có bước báo đỏ
 

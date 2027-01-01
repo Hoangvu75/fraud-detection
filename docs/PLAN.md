@@ -212,10 +212,10 @@ Phần hay nhất. Bộ giả lập đổi chiến thuật giữa chừng, model
 
 - Giao dịch đã chặn thì không ai biết nó có gian lận thật không. Train lại chỉ trên phần được cho qua thì model dần mù đúng chỗ nó từng giỏi.
 - Giao dịch qua được xác minh chưa chắc là của khách thật. Nếu sau đó có khiếu nại thì đáp án theo khiếu nại, không theo OTP.
-- Cách chữa: cố ý cho qua ngẫu nhiên một phần nhỏ giao dịch đáng lẽ bị chặn, để lấy đáp án. Tốn bao nhiêu tiền, đáng không? Ta đo được cả hai.
+- Cách chữa: cứ 20 giao dịch đáng lẽ bị chặn thì hỏi chủ thẻ 1 lần, chọn ngẫu nhiên, để lấy đáp án. Tốn bao nhiêu tiền, đáng không? Ta đo được cả hai.
 - Chạy model mới trong bóng tối, so với model cũ trên cùng giao dịch, rồi mới đổi.
 
-Đã đo trước hai gạch đầu dòng đầu tiên: học tiếp trên đáp án còn sót thì model không chặn được khoản nào nữa ([blind.md](notes/blind.md)). Dữ liệu từ 01/01/2027 đã bị như vậy, và tới khoảng cuối tháng 1 model mới học tới nó. Phải chữa trước lúc đó.
+**Đã xong (01/01/2027):** ba gạch đầu dòng đầu tiên, xem [blind.md](notes/blind.md). **Còn lại:** kẻ gian đổi cách làm, và chạy model mới trong bóng tối.
 
 ### Phase 7. Theo dõi và sự cố
 

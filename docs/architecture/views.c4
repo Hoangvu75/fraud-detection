@@ -221,7 +221,7 @@ views {
     '''
 
     eks.airflow -[running]-> aws.s3.lake 'gom thành bảng học và bảng thi, rồi kiểm tra' {
-      notes 'Hai bước gather và check. Đêm 01/01/2027 học từ 01/09 đến 04/10 và thi từ 03/11 đến 02/12, chỉ với những khiếu nại đã về tới đêm đó. Dữ liệu lạ thì dừng ở đây.'
+      notes 'Hai bước gather và check. Đêm 01/01/2027 học từ 01/09 đến 04/10 và thi từ 03/11 đến 02/12, chỉ với khiếu nại và câu trả lời của chủ thẻ đã về tới đêm đó. Dữ liệu lạ thì dừng ở đây.'
     }
     eks.airflow -[running]-> aws.training 'gọi train, chờ xong' {
       notes 'Bước train. SageMaker dựng một container, học xong thì bỏ.'

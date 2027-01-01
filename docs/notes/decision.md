@@ -14,6 +14,8 @@ Ví dụ thẻ c01901, lần quẹt thứ 5, số tiền 135.000 đ:
 
 Bước 2 và 3 dùng đúng công thức lúc học, xem [skew.md](skew.md).
 
+Điểm trên 0,2771 thì chặn. Nhưng trung bình cứ 20 lần như vậy, API chọn ngẫu nhiên 1 lần để hỏi thay vì chặn, và trang ghi **Hỏi (đáng lẽ chặn)**. Lý do: [blind.md](blind.md). Quẹt thử thì không có việc này.
+
 ## Model chết thì sao
 
 Bạn đã chọn (01/01/2027): dùng luật tay. Hỏi chủ thẻ khi số tiền trên 2.000.000 đ, hoặc khi đây là lần thứ 4 trở lên trong 1 giờ. Còn lại cho qua. Luật tay không bao giờ chặn.
@@ -63,12 +65,12 @@ Khách nhận câu trả lời trước, API ghi lại sau. Ghi vào ba topic c�
 | Topic | Ghi gì |
 |---|---|
 | `payments` | Từng lần quẹt, **kể cả lần bị chặn**. Lúc học, model đếm mọi lần quẹt, nên giờ cũng phải đếm như vậy |
-| `decisions` | Câu trả lời, kèm đúng những số model đã nhìn thấy, điểm, bản model và hai ngưỡng |
+| `decisions` | Câu trả lời, kèm đúng những số model đã nhìn thấy, điểm, bản model, hai ngưỡng, và mức hỏi thay vì chặn |
 | `confirmations` | Chủ thẻ có xác nhận không |
 
 Khi bị hỏi, khách giả lập trả lời sau 5 đến 40 giây. Khách thật xác nhận 95%, kẻ trộm qua được 10%: đúng các giả định đã dùng khi chọn ngưỡng. Quá 5 phút không trả lời thì trang tính là không xác nhận.
 
-Khoản trộm không đi qua thì không ai mất tiền, nên không có khiếu nại. Việc này làm hỏng dữ liệu học về sau, xem [blind.md](blind.md).
+Khoản trộm không đi qua thì không ai mất tiền, nên không có khiếu nại. Vì vậy lần bị chặn không có đáp án để học, xem cách chữa ở [blind.md](blind.md).
 
 Máy tắt hoặc API không trả lời được thì lần quẹt vẫn đi qua và vào thẳng `payments`, không có dòng nào trong `decisions`. Mạng thẻ ngoài đời cũng làm vậy khi không gọi được ngân hàng.
 

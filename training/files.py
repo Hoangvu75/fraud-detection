@@ -1,6 +1,8 @@
 import json
+from collections.abc import Mapping
 from datetime import date
 from io import BytesIO
+from typing import Any
 from urllib.parse import urlsplit
 
 import boto3
@@ -36,10 +38,10 @@ def read_table(night: date, name: str) -> pd.DataFrame:
     return pd.read_parquet(BytesIO(read(night, name)))
 
 
-def write_json(night: date, name: str, values: dict[str, str]) -> None:
+def write_json(night: date, name: str, values: Mapping[str, object]) -> None:
     write(night, name, json.dumps(values).encode())
 
 
-def read_json(night: date, name: str) -> dict[str, str]:
-    values: dict[str, str] = json.loads(read(night, name))
+def read_json(night: date, name: str) -> dict[str, Any]:
+    values: dict[str, Any] = json.loads(read(night, name))
     return values

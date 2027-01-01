@@ -13,6 +13,7 @@ dependencies = [
     "features",
     "pandera[pandas]>=0.37.1",
     "boto3>=1.44.23",
+    "pyyaml>=6.0.5",
 ]
 
 [tool.uv.sources]

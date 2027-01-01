@@ -1,7 +1,26 @@
 import numpy as np
 import pandas as pd
+import pytest
 
-from thresholds import MARKER, Costs, Data, cheapest, data, page
+from thresholds import MARKER, Costs, Data, cheapest, data, outcome, page
+
+
+def test_fixed_limits_include_ties_in_the_lower_action() -> None:
+    fraud = pd.Series([True, True, True, True, False, False, False])
+    points = pd.Series([0.0, 0.2, 0.7, 0.8, 0.2, 0.7, 0.8])
+    amount = pd.Series([1_000_000] * len(points))
+    costs = Costs()
+    assert outcome(fraud, points, amount, 0.2, 0.7, costs) == pytest.approx(
+        {
+            "stolen_million": 2.1,
+            "honest_asked": 1,
+            "honest_blocked": 1,
+            "loss_million": 2.315,
+        }
+    )
+    rule = {"honest_blocked": 0.0, "money_missed_million": 4.0}
+    ask, block, loss = cheapest(data(fraud, points, amount, rule), costs)
+    assert outcome(fraud, points, amount, ask, block, costs)["loss_million"] == loss
 
 
 def test_counts_strictly_above_each_level() -> None:
@@ -58,7 +77,7 @@ def slow_cheapest(table: Data, costs: Costs) -> tuple[float, float, float]:
         for block in range(ask, len(levels)):
             asked = honest[ask] - honest[block]
             loss = (
-                stolen[0]
+                table["fraud_money"]
                 - stolen[ask]
                 + costs.thief_passes * (stolen[ask] - stolen[block])
                 + asked_money * asked
@@ -86,3 +105,5 @@ def test_cheapest_matches_a_slow_loop() -> None:
     )
     costs = Costs()
     assert cheapest(table, costs) == slow_cheapest(table, costs)
+    ask, block, loss = cheapest(table, costs)
+    assert outcome(fraud, points, amount, ask, block, costs)["loss_million"] == loss
